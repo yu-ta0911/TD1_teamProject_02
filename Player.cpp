@@ -423,6 +423,35 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
+    // ボスの攻撃（斬撃）のダメージ判定
+    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsAttackHitActive())
+    {
+        if (x_ + kWidth_ > boss.GetAttackHitLeft() &&
+            x_ < boss.GetAttackHitRight() &&
+            y_ + kHeight_ > boss.GetAttackHitTop() &&
+            y_ < boss.GetAttackHitBottom())
+        {
+            hp_--;
+            invincibleTimer_ = kMaxInvincibleTime_;
+        }
+    }
+
+    // ボスが飛ばした斬撃のダメージ判定（円とプレイヤーの四角形）
+    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsSlashActive())
+    {
+        float nearX = fmaxf(x_, fminf(boss.GetSlashX(), x_ + kWidth_));
+        float nearY = fmaxf(y_, fminf(boss.GetSlashY(), y_ + kHeight_));
+        float distX = boss.GetSlashX() - nearX;
+        float distY = boss.GetSlashY() - nearY;
+
+        if (distX * distX + distY * distY < boss.GetSlashRadius() * boss.GetSlashRadius())
+        {
+            hp_--;
+            invincibleTimer_ = kMaxInvincibleTime_;
+            boss.OnSlashHitPlayer();
+        }
+    }
+
     // アニメーション更新
     if (isMoving && isGrounded_) {
         animationTimer_++;

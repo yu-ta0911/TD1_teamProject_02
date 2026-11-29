@@ -17,6 +17,7 @@ public:
     int GetWidth() const { return kWidth_; }
     int GetHeight() const { return kHeight_; }
     int GetHp() const { return hp_; }
+    bool IsHooked() const { return hookTarget_ == 1; }   // ワイヤーにぶら下がり中
 
 private:
     void GetWireOrigin(float& outX, float& outY) const;

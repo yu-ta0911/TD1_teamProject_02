@@ -75,7 +75,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
 
         case BATTLE:
             player.Update(keys, preKeys, boss, kWindowWidth);
-            boss.Update(player.GetX(), player.GetWidth());
+            boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
             // プレイヤーHPが0になったらRキーでタイトルへ戻る（エンターでは反応しない）
             if (player.GetHp() <= 0) {
