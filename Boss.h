@@ -1,16 +1,46 @@
 #pragma once
+#include <vector>
 
 class Boss {
 public:
+    Boss();
     void Initialize(float playerY, int playerHeight);
     void Update(float playerX, int playerWidth, float playerY, int playerHeight, bool playerHooked);
+    void Update(
+        float playerX, int playerWidth, float playerY, int playerHeight, bool playerHooked,
+        const std::vector<unsigned char>& playerAlpha, int playerSheetW, int playerSheetH,
+        int playerSrcX, int playerSrcY, bool playerFlipX
+    );
     void Draw();
 
-    // 当たり判定の左端
-    float GetHitLeft() const { return x_ + kHitOffsetLeft_; }
-    float GetHitRight() const { return x_ + kWidth_ - kHitOffsetRight_; }
-    float GetHitTop() const { return y_ + kHitOffsetTop_; }
-    float GetHitBottom() const { return y_ + kHeight_ - kHitOffsetBottom_; }
+    // プレイヤーとボス本体の接触判定
+    bool CheckBodyPixelOverlap(
+        const std::vector<unsigned char>& otherAlpha, int otherSheetW, int otherSheetH,
+        int otherSrcX, int otherSrcY, int otherW, int otherH,
+        float otherX, float otherY, bool otherFlipX
+    ) const;
+
+    // 弾・カーソル用の本体画像ピクセル判定
+    bool IsBodyPointHit(float worldX, float worldY) const;
+
+    //攻撃の当たり判定
+    bool IsMeleeAttackActive() const {
+        return isAttacking_ && attackPattern_ == 1 &&
+            attackFrame_ >= kAttackHitStartFrame_ && attackFrame_ <= kAttackHitEndFrame_;
+    }
+    float GetAttackHitLeft() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitRight_ : kAttackHitLeft_); }
+    float GetAttackHitRight() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitLeft_ : kAttackHitRight_); }
+    float GetAttackHitTop() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitTop_; }
+    float GetAttackHitBottom() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitBottom_; }
+
+    bool IsSlashActive() const { return isSlashActive_; }
+    float GetSlashX() const { return slashX_; }
+    float GetSlashY() const { return slashY_; }
+    float GetSlashRadius() const { return kSlashHitRadius_; }
+    void OnSlashHitPlayer() { isSlashActive_ = false; }
+
+    float GetVisualCenterX() const { return x_ + kWidth_ * 0.5f; }
+    float GetVisualCenterY() const { return y_ + kHeight_ * 0.55f; }
 
     float GetX() const { return x_; }
     float GetY() const { return y_; }
@@ -18,65 +48,50 @@ public:
     int GetHeight() const { return kHeight_; }
 
     void OnHitBullet();
-
-    // 飛ばした斬撃（パターン2）の当たり判定
-    bool IsSlashActive() const { return isSlashActive_; }
-    float GetSlashX() const { return slashX_; }
-    float GetSlashY() const { return slashY_; }
-    float GetSlashRadius() const { return kSlashHitRadius_; }
-    void OnSlashHitPlayer() { isSlashActive_ = false; }
-
-    // 攻撃の当たり判定（斬撃エフェクトが出ているコマだけ有効）
-    bool IsAttackHitActive() const { return isAttacking_ && attackPattern_ == 1 && attackFrame_ == kAttackHitFrame_; }
-    float GetAttackHitLeft() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitRight_ : kAttackHitLeft_); }
-    float GetAttackHitRight() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitLeft_ : kAttackHitRight_); }
-    float GetAttackHitTop() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitTop_; }
-    float GetAttackHitBottom() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitBottom_; }
+    int GetHp() const { return hp_; }
 
 private:
+    static bool LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH);
+
     const int kWidth_ = 327;
     const int kHeight_ = 288;
-    const float kHitOffsetLeft_ = 100.0f;
-    const float kHitOffsetRight_ = 100.0f;
-    const float kHitOffsetTop_ = 100.0f;
-    const float kHitOffsetBottom_ = 30.0f;
     const float kStopDistance_ = 0.0f;
     const float kSpeed_ = 0.8f;
 
-    // 歩行と足音の間隔（数値を大きくするほどゆっくりになる：45フレーム＝約0.75秒に1歩）
     const int kAnimationSpeed_ = 45;
-    const int kWalkFrameCount_ = 4;   // 歩行画像のコマ数
+    const int kWalkFrameCount_ = 4;
 
-    // 攻撃アニメーション（9コマ、1コマ465x471。足元を歩行画像に合わせて描画する）
+    // 攻撃アニメーション（9コマ、1コマ465x471）
     const int kAttackFrameWidth_ = 465;
     const int kAttackFrameHeight_ = 471;
     const int kAttackFrameCount_ = 9;
-    const int kAttackFrameTime_ = 8;      // 1コマあたりのフレーム数（大きいほどゆっくり）
-    const int kAttackHitFrame_ = 4;       // 斬撃エフェクトが出るコマ
-    const int kAttackCooldown_ = 120;     // 攻撃後の待ち時間（フレーム）
-    const float kAttackRange_ = 250.0f;   // プレイヤーがこの距離まで近づいたら攻撃
+    const int kAttackFrameTime_ = 12;
+    const int kAttackHitStartFrame_ = 3;
+    const int kAttackHitEndFrame_ = 5;
+    const int kAttackCooldown_ = 120;
+    const float kAttackRange_ = 300.0f;
 
-    // 攻撃パターン2：斬撃を飛ばす（4コマ、1コマ690x471。ぶら下がり中のプレイヤーへ向けて飛ばす）
+    // 近接攻撃のダメージ矩形（右向き基準・斬撃が振るわれる範囲）
+    const float kAttackHitLeft_ = 160.0f;
+    const float kAttackHitRight_ = 455.0f;
+    const float kAttackHitTop_ = 100.0f;
+    const float kAttackHitBottom_ = 471.0f;
+
+    // 攻撃パターン2：斬撃を飛ばす（4コマ、1コマ690x471）
     const int kSlashFrameWidth_ = 690;
     const int kSlashFrameHeight_ = 471;
     const int kSlashFrameCount_ = 4;
-    const int kSlashFrameTime_ = 12;          // 1コマあたりのフレーム数
-    const int kSlashReleaseFrame_ = 3;        // 斬撃を飛ばすコマ（振り抜いたコマ）
-    const float kSlashOffsetRight_ = 186.0f;  // 描画位置のずらし量（足元を歩行画像に合わせる）
+    const int kSlashFrameTime_ = 12;
+    const int kSlashReleaseFrame_ = 3;
+    const float kSlashOffsetRight_ = 186.0f;
     const float kSlashOffsetLeft_ = 193.0f;
-    const float kSlashSpawnX_ = 597.0f;       // 剣先の位置（右向き画像基準。左向きは左右反転）
+    const float kSlashSpawnX_ = 597.0f;
     const float kSlashSpawnY_ = 213.0f;
-    const int kSlashSize_ = 192;              // 斬撃画像の大きさ
+    const int kSlashSize_ = 192;
     const float kSlashSpeed_ = 10.0f;
     const float kSlashHitRadius_ = 60.0f;
-    const float kSlashBaseAngle_ = 0.65f;     // 画像の三日月が向いている角度（右上＝約37度）
+    const float kSlashBaseAngle_ = 0.65f;
     const float kPi_ = 3.14159265f;
-
-    // 攻撃の当たり判定（右向きの画像基準。左向きは左右反転して使う）
-    const float kAttackHitLeft_ = 186.0f;
-    const float kAttackHitRight_ = 450.0f;
-    const float kAttackHitTop_ = 90.0f;
-    const float kAttackHitBottom_ = 471.0f;
 
     float x_ = 1500.0f;
     float y_ = 0.0f;
@@ -86,14 +101,15 @@ private:
     bool isLeft_ = true;
     int hitTimer_ = 0;
 
+    const int kMaxHp_ = 20;
+    int hp_ = kMaxHp_;
+
     int leftTextureHandle_ = 0;
     int rightTextureHandle_ = 0;
 
-    // ボスの足音SEハンドル
     int stepSeHandle_ = -1;
     int stepPlayHandle_ = -1;
 
-    // 攻撃の状態
     bool isAttacking_ = false;
     int attackFrame_ = 0;
     int attackTimer_ = 0;
@@ -102,7 +118,7 @@ private:
     int leftAttackTextureHandle_ = 0;
     int rightAttackTextureHandle_ = 0;
 
-    int attackPattern_ = 0;   // 0:なし 1:近距離 2:斬撃を飛ばす
+    int attackPattern_ = 0;
     bool isSlashActive_ = false;
     float slashX_ = 0.0f;
     float slashY_ = 0.0f;
@@ -113,4 +129,17 @@ private:
     int rightSlashSheetHandle_ = 0;
     int leftSlashTextureHandle_ = 0;
     int rightSlashTextureHandle_ = 0;
+
+    bool isPrewarmed_ = false;
+
+    // ボス本体・プレイヤー画像のピクセルアルファ配列（接触判定用）
+    std::vector<unsigned char> leftMoveAlpha_;
+    int leftMoveSheetW_ = 0, leftMoveSheetH_ = 0;
+    std::vector<unsigned char> rightMoveAlpha_;
+    int rightMoveSheetW_ = 0, rightMoveSheetH_ = 0;
+
+    std::vector<unsigned char> playerMoveAlpha_;
+    int playerMoveSheetW_ = 0, playerMoveSheetH_ = 0;
+    std::vector<unsigned char> playerCatchAlpha_;
+    int playerCatchSheetW_ = 0, playerCatchSheetH_ = 0;
 };

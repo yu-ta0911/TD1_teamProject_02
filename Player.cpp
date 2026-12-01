@@ -1,14 +1,83 @@
 #include "Player.h"
-#include "Map.h" // kTileSize参照用
+#include "Map.h"
 #include "Boss.h"
 #include <Novice.h>
+#include <Windows.h>
+#include <gdiplus.h>
+#include <vector>
 #include <cmath>
+
+#pragma comment(lib, "gdiplus.lib")
+
+namespace {
+    struct PlayerAlphaData {
+        std::vector<unsigned char> moveAlpha;
+        int moveW = 0, moveH = 0;
+        std::vector<unsigned char> catchAlpha;
+        int catchW = 0, catchH = 0;
+        bool loaded = false;
+    };
+
+    void BuildPlayerFallback(std::vector<unsigned char>& outAlpha, int& outW, int& outH, int frameW, int frameH, int frames) {
+        outW = frameW * frames;
+        outH = frameH;
+        outAlpha.assign(static_cast<size_t>(outW) * static_cast<size_t>(outH), 0);
+        for (int f = 0; f < frames; f++) {
+            for (int y = 4; y < frameH; y++) {
+                for (int x = 10; x < frameW - 10; x++) {
+                    outAlpha[static_cast<size_t>(y) * outW + (f * frameW + x)] = 255;
+                }
+            }
+        }
+    }
+
+    bool LoadPlayerPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH) {
+        Gdiplus::Bitmap bmp(path);
+        if (bmp.GetLastStatus() != Gdiplus::Ok) {
+            return false;
+        }
+        outW = static_cast<int>(bmp.GetWidth());
+        outH = static_cast<int>(bmp.GetHeight());
+        outAlpha.resize(static_cast<size_t>(outW) * static_cast<size_t>(outH));
+
+        Gdiplus::Rect rect(0, 0, outW, outH);
+        Gdiplus::BitmapData data;
+        if (bmp.LockBits(&rect, Gdiplus::ImageLockModeRead, PixelFormat32bppARGB, &data) != Gdiplus::Ok) {
+            return false;
+        }
+
+        const unsigned char* base = static_cast<const unsigned char*>(data.Scan0);
+        for (int y = 0; y < outH; y++) {
+            const unsigned char* row = base + y * data.Stride;
+            for (int x = 0; x < outW; x++) {
+                outAlpha[static_cast<size_t>(y) * outW + x] = row[x * 4 + 3];
+            }
+        }
+        bmp.UnlockBits(&data);
+        return true;
+    }
+
+    PlayerAlphaData& GetPlayerAlphaData(int frameW, int frameH) {
+        static PlayerAlphaData data;
+        if (!data.loaded) {
+            if (!LoadPlayerPngAlpha(L"./Resources/images/playermove.png", data.moveAlpha, data.moveW, data.moveH)) {
+                BuildPlayerFallback(data.moveAlpha, data.moveW, data.moveH, frameW, frameH, 4);
+            }
+            if (!LoadPlayerPngAlpha(L"./Resources/images/playerCatch.png", data.catchAlpha, data.catchW, data.catchH)) {
+                BuildPlayerFallback(data.catchAlpha, data.catchW, data.catchH, frameW, frameH, 1);
+            }
+            data.loaded = true;
+        }
+        return data;
+    }
+}
 
 void Player::Initialize() {
     textureHandle_ = Novice::LoadTexture("./Resources/images/playermove.png");
     catchTextureHandle_ = Novice::LoadTexture("./Resources/images/playerCatch.png");
     wireAttachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wire.mp3");
     wireDetachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wireCut.mp3");
+    GetPlayerAlphaData(kWidth_, kHeight_);
 
     x_ = 100.0f;
     y_ = kGroundY_;
@@ -42,9 +111,9 @@ void Player::GetWireOrigin(float& outX, float& outY) const {
 }
 
 void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWidth) {
+    (void)preKeys;
     bool isMoving = false;
 
-    // 左移動・右移動
     if (isGrounded_) {
         if (keys[DIK_A]) {
             velocityX_ = -kSpeed_;
@@ -77,13 +146,6 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
         }
     }
 
-    // ジャンプ
-    if (preKeys[DIK_W] == 0 && keys[DIK_W] != 0 && isGrounded_) {
-        velocityY_ = kJumpPower_;
-        isGrounded_ = false;
-    }
-
-    // マウス座標と鍾乳洞ターゲット判定
     int mouseX = 0;
     int mouseY = 0;
     Novice::GetMousePosition(&mouseX, &mouseY);
@@ -103,7 +165,6 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
         }
     }
 
-    // 左クリックでワイヤー発射
     if (Novice::IsTriggerMouse(0) != 0 && hookTarget_ == 0) {
         if (hoveredHookIndex_ != -1) {
             anchorX_ = static_cast<int>(hookPointX_[hoveredHookIndex_]);
@@ -113,7 +174,6 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
         }
     }
 
-    // 左クリックを離したら解除
     if (hookTarget_ == 1 && Novice::IsPressMouse(0) == 0) {
         hookTarget_ = 0;
         Novice::PlayAudio(wireDetachSeHandle_, false, 0.5f);
@@ -147,12 +207,10 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
         velocityX_ *= 0.99f;
     }
 
-    // 重力と座標更新
     velocityY_ += kGravity_;
     x_ += velocityX_;
     y_ += velocityY_;
 
-    // 画面外制限・床判定
     isGrounded_ = false;
 
     if (y_ >= kGroundY_) {
@@ -180,7 +238,6 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
         }
     }
 
-    // アニメーション更新
     if (isMoving && isGrounded_) {
         animationTimer_++;
         if (animationTimer_ >= kAnimationSpeed_) {
@@ -199,12 +256,12 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
 
 void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windowWidth) {
     bool isMoving = false;
+    PlayerAlphaData& pData = GetPlayerAlphaData(kWidth_, kHeight_);
 
     if (invincibleTimer_ > 0) {
         invincibleTimer_--;
     }
 
-    // 左移動・右移動
     if (isGrounded_) {
         if (keys[DIK_A]) {
             velocityX_ = -kSpeed_;
@@ -237,12 +294,6 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    // ジャンプ
-    if (preKeys[DIK_W] == 0 && keys[DIK_W] != 0 && isGrounded_) {
-        velocityY_ = kJumpPower_;
-        isGrounded_ = false;
-    }
-
     // 弾発射
     if (preKeys[DIK_SPACE] == 0 && keys[DIK_SPACE] != 0 && orbStock_ > 0) {
         for (int i = 0; i < kMaxBullets_; i++) {
@@ -257,11 +308,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    float bossLeft = boss.GetHitLeft();
-    float bossRight = boss.GetHitRight();
-    float bossTop = boss.GetHitTop();
-    float bossBottom = boss.GetHitBottom();
-
+    // 弾とボスの当たり判定（ボスの画像ピクセルに触れたらヒット）
     for (int i = 0; i < kMaxBullets_; i++) {
         if (isBulletActive_[i]) {
             bulletX_[i] += bulletVx_[i];
@@ -271,10 +318,18 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
                 continue;
             }
 
-            if (bulletX_[i] + bulletRadius_ > bossLeft &&
-                bulletX_[i] - bulletRadius_ < bossRight &&
-                bulletY_[i] + bulletRadius_ > bossTop &&
-                bulletY_[i] - bulletRadius_ < bossBottom) {
+            bool hit = boss.IsBodyPointHit(bulletX_[i], bulletY_[i]);
+            if (!hit) {
+                for (int dir = 0; dir < 8; dir++) {
+                    float ang = dir * 0.785398f;
+                    if (boss.IsBodyPointHit(bulletX_[i] + std::cos(ang) * bulletRadius_,
+                        bulletY_[i] + std::sin(ang) * bulletRadius_)) {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            if (hit) {
                 isBulletActive_[i] = false;
                 boss.OnHitBullet();
             }
@@ -300,8 +355,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             }
         }
 
-        isHoveringBoss_ = (mouseX >= bossLeft && mouseX <= bossRight &&
-            mouseY >= bossTop && mouseY <= bossBottom);
+        isHoveringBoss_ = boss.IsBodyPointHit(static_cast<float>(mouseX), static_cast<float>(mouseY));
     }
 
     // 左クリックでワイヤー発射
@@ -313,14 +367,13 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             Novice::PlayAudio(wireAttachSeHandle_, false, 0.5f);
         }
         else if (isHoveringBoss_) {
-            orbX_ = (bossLeft + bossRight) * 0.5f;
-            orbY_ = (bossTop + bossBottom) * 0.5f;
+            orbX_ = boss.GetVisualCenterX();
+            orbY_ = boss.GetVisualCenterY();
             hookTarget_ = 2;
             Novice::PlayAudio(wireAttachSeHandle_, false, 0.5f);
         }
     }
 
-    // 左クリックを離したら解除
     if (hookTarget_ == 1 && Novice::IsPressMouse(0) == 0) {
         hookTarget_ = 0;
         Novice::PlayAudio(wireDetachSeHandle_, false, 0.5f);
@@ -380,11 +433,11 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
     }
 
     // 重力と座標更新
+    float prevX = x_;
     velocityY_ += kGravity_;
     x_ += velocityX_;
     y_ += velocityY_;
 
-    // 画面外制限・床判定
     isGrounded_ = false;
 
     if (y_ >= kGroundY_) {
@@ -398,6 +451,30 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             velocityY_ = 0.0f;
         }
     }
+
+    // プレイヤーとボス本体の接触判定
+    const std::vector<unsigned char>& curPlayerAlpha = (hookTarget_ == 1) ? pData.catchAlpha : pData.moveAlpha;
+    int curSheetW = (hookTarget_ == 1) ? pData.catchW : pData.moveW;
+    int curSheetH = (hookTarget_ == 1) ? pData.catchH : pData.moveH;
+    int curSrcX = (hookTarget_ == 1) ? 0 : (animationFrame_ * kWidth_);
+    int curSrcY = 0;
+
+    if (boss.CheckBodyPixelOverlap(curPlayerAlpha, curSheetW, curSheetH, curSrcX, curSrcY, kWidth_, kHeight_, x_, y_, isLeft_)) {
+        float prevPlayerCenterX = prevX + kWidth_ * 0.5f;
+        float pushDir = (prevPlayerCenterX < boss.GetVisualCenterX()) ? -1.0f : 1.0f;
+
+        // 横方向のみ押し出して、ボスの輪郭に引っかかって登れないようにする
+        int safety = 0;
+        while (boss.CheckBodyPixelOverlap(curPlayerAlpha, curSheetW, curSheetH, curSrcX, curSrcY, kWidth_, kHeight_, x_, y_, isLeft_) && safety < 500) {
+            x_ += pushDir;
+            safety++;
+        }
+        if ((pushDir < 0.0f && velocityX_ > 0.0f) || (pushDir > 0.0f && velocityX_ < 0.0f)) {
+            velocityX_ = 0.0f;
+        }
+    }
+
+    // 画面端クランプ
     if (x_ < 0.0f) {
         x_ = 0.0f;
         if (velocityX_ < 0.0f) {
@@ -412,47 +489,39 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    // ボスとの接触ダメージ判定（貫通）
-    if (invincibleTimer_ == 0 && hp_ > 0) {
-        if (x_ + kWidth_ > bossLeft &&
-            x_ < bossRight &&
-            y_ + kHeight_ > bossTop &&
-            y_ < bossBottom) {
+    //攻撃の当たり判定
+    const float kPadX = 12.0f;
+    const float kPadTop = 10.0f;
+    float pLeft = x_ + kPadX;
+    float pRight = x_ + kWidth_ - kPadX;
+    float pTop = y_ + kPadTop;
+    float pBottom = y_ + kHeight_;
+
+    // ボスの近接斬撃ダメージ判定
+    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsMeleeAttackActive()) {
+        if (pRight > boss.GetAttackHitLeft() &&
+            pLeft < boss.GetAttackHitRight() &&
+            pBottom > boss.GetAttackHitTop() &&
+            pTop < boss.GetAttackHitBottom()) {
             hp_--;
             invincibleTimer_ = kMaxInvincibleTime_;
         }
     }
 
-    // ボスの攻撃（斬撃）のダメージ判定
-    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsAttackHitActive())
-    {
-        if (x_ + kWidth_ > boss.GetAttackHitLeft() &&
-            x_ < boss.GetAttackHitRight() &&
-            y_ + kHeight_ > boss.GetAttackHitTop() &&
-            y_ < boss.GetAttackHitBottom())
-        {
-            hp_--;
-            invincibleTimer_ = kMaxInvincibleTime_;
-        }
-    }
-
-    // ボスが飛ばした斬撃のダメージ判定（円とプレイヤーの四角形）
-    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsSlashActive())
-    {
-        float nearX = fmaxf(x_, fminf(boss.GetSlashX(), x_ + kWidth_));
-        float nearY = fmaxf(y_, fminf(boss.GetSlashY(), y_ + kHeight_));
+    // ボスが飛ばした斬撃ダメージ判定
+    if (invincibleTimer_ == 0 && hp_ > 0 && boss.IsSlashActive()) {
+        float nearX = fmaxf(pLeft, fminf(boss.GetSlashX(), pRight));
+        float nearY = fmaxf(pTop, fminf(boss.GetSlashY(), pBottom));
         float distX = boss.GetSlashX() - nearX;
         float distY = boss.GetSlashY() - nearY;
 
-        if (distX * distX + distY * distY < boss.GetSlashRadius() * boss.GetSlashRadius())
-        {
+        if (distX * distX + distY * distY < boss.GetSlashRadius() * boss.GetSlashRadius()) {
             hp_--;
             invincibleTimer_ = kMaxInvincibleTime_;
             boss.OnSlashHitPlayer();
         }
     }
 
-    // アニメーション更新
     if (isMoving && isGrounded_) {
         animationTimer_++;
         if (animationTimer_ >= kAnimationSpeed_) {
@@ -472,7 +541,6 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
 void Player::Draw() {
     Novice::ScreenPrintf(20, 20, "PLAYER HP: %d", hp_);
 
-    // 鍾乳洞フックポイントの描画
     for (int i = 0; i < kNumHookPoints_; i++) {
         unsigned int hookColor = (hoveredHookIndex_ == i) ? 0xFFFF00FF : 0x00FFFFFF;
         int radius = (hoveredHookIndex_ == i) ? 6 : 4;
@@ -482,7 +550,6 @@ void Player::Draw() {
         );
     }
 
-    // ワイヤーの描画
     float wireStartX = 0.0f;
     float wireStartY = 0.0f;
     GetWireOrigin(wireStartX, wireStartY);
@@ -495,7 +562,6 @@ void Player::Draw() {
         Novice::DrawEllipse(static_cast<int>(orbX_), static_cast<int>(orbY_), static_cast<int>(orbRadius_), static_cast<int>(orbRadius_), 0.0f, 0xFF0000FF, kFillModeSolid);
     }
 
-    // プレイヤー描画
     bool isVisible = (invincibleTimer_ == 0) || ((invincibleTimer_ / 4) % 2 == 0);
     if (isVisible) {
         if (hookTarget_ == 1) {
@@ -552,7 +618,6 @@ void Player::Draw() {
         }
     }
 
-    // 頭上のオーブストックを描画
     if (orbStock_ > 0) {
         float spacing = 22.0f;
         float startX = -((orbStock_ - 1) * spacing) / 2.0f;
@@ -566,7 +631,6 @@ void Player::Draw() {
         }
     }
 
-    // 発射された弾を描画
     for (int i = 0; i < kMaxBullets_; i++) {
         if (isBulletActive_[i]) {
             Novice::DrawEllipse(static_cast<int>(bulletX_[i]), static_cast<int>(bulletY_[i]), static_cast<int>(bulletRadius_), static_cast<int>(bulletRadius_), 0.0f, 0xFF0000FF, kFillModeSolid);

@@ -10,7 +10,9 @@ const int kWindowHeight = 1080;
 enum Scene {
     TITLE,
     TUTORIAL,
-    BATTLE
+    BATTLE,
+    GAMECLEAR,
+    GAMEOVER
 };
 
 // Windowsアプリでのエントリーポイント(main関数)
@@ -28,6 +30,8 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     int bgHandle = Novice::LoadTexture("./Resources/images/bg.png");
     int bossStageHandle = Novice::LoadTexture("./Resources/images/BossStage.png");
     int enterHandle = Novice::LoadTexture("./Resources/images/Enter.png");
+    int gameClearHandle = Novice::LoadTexture("./Resources/images/gameClear.png");
+    int gameOverHandle = Novice::LoadTexture("./Resources/images/gameOver.png");
 
     // 各クラスの生成・初期化
     Map map;
@@ -77,11 +81,34 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
             player.Update(keys, preKeys, boss, kWindowWidth);
             boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
-            // プレイヤーHPが0になったらRキーでタイトルへ戻る（エンターでは反応しない）
+            // プレイヤーが死んだらゲームオーバーへ
             if (player.GetHp() <= 0) {
-                if (keys[DIK_R] && !preKeys[DIK_R]) {
-                    scene = TITLE;
-                }
+                scene = GAMEOVER;
+            }
+
+            // ボスが死んだらゲームクリアへ
+            if (boss.GetHp() <= 0) {
+                scene = GAMECLEAR;
+            }
+            break;
+
+        case GAMECLEAR:
+            // Tキーでタイトルへ戻る
+            if (keys[DIK_T] && !preKeys[DIK_T]) {
+                scene = TITLE;
+            }
+            break;
+
+        case GAMEOVER:
+            // Rキーでリトライ
+            if (keys[DIK_R] && !preKeys[DIK_R]) {
+                player.Initialize();
+                boss.Initialize(player.GetY(), player.GetHeight());
+                scene = BATTLE;
+            }
+            // Tキーでタイトルへ戻る
+            if (keys[DIK_T] && !preKeys[DIK_T]) {
+                scene = TITLE;
             }
             break;
         }
@@ -116,6 +143,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
             player.Draw();
 
             Novice::ScreenPrintf(20, 20, "PLAYER HP: %d", player.GetHp());
+            break;
+
+        case GAMECLEAR:
+            Novice::DrawSprite(0, 0, gameClearHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+            break;
+
+        case GAMEOVER:
+            Novice::DrawSprite(0, 0, gameOverHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
             break;
         }
         ///
