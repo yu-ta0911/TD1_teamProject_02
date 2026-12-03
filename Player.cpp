@@ -295,7 +295,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    // 弾発射
+    // 弾発射（ストックがあればいつでも撃てる）
     if (preKeys[DIK_SPACE] == 0 && keys[DIK_SPACE] != 0 && orbStock_ > 0) {
         for (int i = 0; i < kMaxBullets_; i++) {
             if (!bullets_[i].IsActive()) {
@@ -308,7 +308,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    // 弾とボスの当たり判定（ボスの画像ピクセルに触れたらヒット）
+    // 弾とボスの当たり判定（ピンク円の有無にかかわらずいつでもダメージ）
     for (int i = 0; i < kMaxBullets_; i++) {
         if (bullets_[i].IsActive()) {
             bullets_[i].Update(windowWidth);
@@ -317,19 +317,25 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
                 continue;
             }
 
-            bool hit = boss.IsBodyPointHit(bulletX_[i], bulletY_[i]);
-            if (!hit) {
+            float bx = bullets_[i].GetX() + bullets_[i].GetWidth() * 0.5f;
+            float by = bullets_[i].GetY() + bullets_[i].GetHeight() * 0.5f;
+            float bRadius = bullets_[i].GetWidth() * 0.5f;
+
+            bool bodyHit = boss.IsBodyPointHit(bx, by) || boss.IsWeakPointHit(bx, by);
+            if (!bodyHit) {
                 for (int dir = 0; dir < 8; dir++) {
                     float ang = dir * 0.785398f;
-                    if (boss.IsBodyPointHit(bulletX_[i] + std::cos(ang) * bulletRadius_,
-                        bulletY_[i] + std::sin(ang) * bulletRadius_)) {
-                        hit = true;
+                    float checkX = bx + std::cos(ang) * bRadius;
+                    float checkY = by + std::sin(ang) * bRadius;
+                    if (boss.IsBodyPointHit(checkX, checkY) || boss.IsWeakPointHit(checkX, checkY)) {
+                        bodyHit = true;
                         break;
                     }
                 }
             }
-            if (hit) {
-                isBulletActive_[i] = false;
+
+            if (bodyHit) {
+                bullets_[i].Initialize();
                 boss.OnHitBullet();
             }
         }
@@ -354,7 +360,8 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             }
         }
 
-        isHoveringBoss_ = boss.IsBodyPointHit(static_cast<float>(mouseX), static_cast<float>(mouseY));
+        // ピンクの円が出ている時だけオーブ回収ターゲットとして反応する
+        isHoveringBoss_ = boss.IsWeakPointHit(static_cast<float>(mouseX), static_cast<float>(mouseY));
     }
 
     // 左クリックでワイヤー発射
@@ -365,9 +372,9 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             hookTarget_ = 1;
             Novice::PlayAudio(wireAttachSeHandle_, false, 0.5f);
         }
-        else if (isHoveringBoss_) {
-            orbX_ = boss.GetVisualCenterX();
-            orbY_ = boss.GetVisualCenterY();
+        else if (isHoveringBoss_ && boss.IsWeakPointActive()) {
+            orbX_ = boss.GetWeakPointX();
+            orbY_ = boss.GetWeakPointY();
             hookTarget_ = 2;
             Novice::PlayAudio(wireAttachSeHandle_, false, 0.5f);
         }
@@ -488,7 +495,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         }
     }
 
-    //攻撃の当たり判定
+    // 攻撃の当たり判定
     const float kPadX = 12.0f;
     const float kPadTop = 10.0f;
     float pLeft = x_ + kPadX;
