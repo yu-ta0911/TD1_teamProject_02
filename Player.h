@@ -52,6 +52,10 @@ private:
 
     int wireAttachSeHandle_ = 0;
     int wireDetachSeHandle_ = 0;
+    int footMarkSeHandle_ = -1;
+    int footMarkPlayHandle_ = -1;
+    int bulletSeHandle_ = -1;
+    int damageSeHandle_ = -1;
 
     static const int kNumHookPoints_ = 16;
     float hookPointX_[kNumHookPoints_] = {

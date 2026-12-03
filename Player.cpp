@@ -78,6 +78,9 @@ void Player::Initialize() {
     bulletTextureHandle_ = Novice::LoadTexture("./Resources/images/bullet.png");
     wireAttachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wire.mp3");
     wireDetachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wireCut.mp3");
+    footMarkSeHandle_ = Novice::LoadAudio("./Resources/sounds/playerFootMark.mp3");
+    bulletSeHandle_ = Novice::LoadAudio("./Resources/sounds/playerBullet.mp3");
+    damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/playerDamage.mp3");
     GetPlayerAlphaData(kWidth_, kHeight_);
 
     x_ = 100.0f;
@@ -247,6 +250,12 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
             if (animationFrame_ >= 4) {
                 animationFrame_ = 0;
             }
+            if (footMarkSeHandle_ != -1) {
+                if (footMarkPlayHandle_ != -1 && Novice::IsPlayingAudio(footMarkPlayHandle_)) {
+                    Novice::StopAudio(footMarkPlayHandle_);
+                }
+                footMarkPlayHandle_ = Novice::PlayAudio(footMarkSeHandle_, false, 0.5f);
+            }
         }
     }
     else {
@@ -303,6 +312,9 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
                 float startY = y_ + kHeight_ * 0.5f - bullets_[i].GetHeight() * 0.5f;
                 bullets_[i].Shoot(startX, startY, !isLeft_);
                 orbStock_--;
+                if (bulletSeHandle_ != -1) {
+                    Novice::PlayAudio(bulletSeHandle_, false, 0.6f);
+                }
                 break;
             }
         }
@@ -509,8 +521,11 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             pLeft < boss.GetAttackHitRight() &&
             pBottom > boss.GetAttackHitTop() &&
             pTop < boss.GetAttackHitBottom()) {
-            hp_ -= 20;  
+            hp_ -= 20;
             invincibleTimer_ = kMaxInvincibleTime_;
+            if (damageSeHandle_ != -1) {
+                Novice::PlayAudio(damageSeHandle_, false, 0.7f);
+            }
         }
     }
 
@@ -522,9 +537,12 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         float distY = boss.GetSlashY() - nearY;
 
         if (distX * distX + distY * distY < boss.GetSlashRadius() * boss.GetSlashRadius()) {
-            hp_ -= 20  ;
+            hp_ -= 20;
             invincibleTimer_ = kMaxInvincibleTime_;
             boss.OnSlashHitPlayer();
+            if (damageSeHandle_ != -1) {
+                Novice::PlayAudio(damageSeHandle_, false, 0.7f);
+            }
         }
     }
 
@@ -536,6 +554,12 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             if (animationFrame_ >= 4) {
                 animationFrame_ = 0;
             }
+            if (footMarkSeHandle_ != -1) {
+                if (footMarkPlayHandle_ != -1 && Novice::IsPlayingAudio(footMarkPlayHandle_)) {
+                    Novice::StopAudio(footMarkPlayHandle_);
+                }
+                footMarkPlayHandle_ = Novice::PlayAudio(footMarkSeHandle_, false, 0.5f);
+            }
         }
     }
     else {
@@ -545,7 +569,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
 }
 
 void Player::Draw() {
-    
+
 
     for (int i = 0; i < kNumHookPoints_; i++) {
         unsigned int hookColor = (hoveredHookIndex_ == i) ? 0xFFFF00FF : 0x00FFFFFF;

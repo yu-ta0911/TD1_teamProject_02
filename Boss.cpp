@@ -47,6 +47,12 @@ Boss::Boss() {
     deadTextureHandle_ = 0;
     stepSeHandle_ = -1;
     stepPlayHandle_ = -1;
+    damageSeHandle_ = -1;
+    damagePlayHandle_ = -1;
+    attackSeHandle_ = -1;
+    attackPlayHandle_ = -1;
+    slashSeHandle_ = -1;
+    slashPlayHandle_ = -1;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
     meleeCooldown_ = 0;
@@ -75,6 +81,9 @@ void Boss::Initialize(float playerY, int playerHeight) {
         rightSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/slashRight.png");
         deadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossDead.png");
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
+        damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
+        attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
+        slashSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
 
         BuildFallbackSilhouette(leftMoveAlpha_, leftMoveSheetW_, leftMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
         BuildFallbackSilhouette(rightMoveAlpha_, rightMoveSheetW_, rightMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
@@ -283,6 +292,15 @@ void Boss::Update(
             attackTimer_ = 0;
             attackFrame_++;
 
+            if (attackPattern_ == 1 && attackFrame_ == kAttackHitStartFrame_) {
+                if (attackSeHandle_ != -1) {
+                    if (attackPlayHandle_ != -1 && Novice::IsPlayingAudio(attackPlayHandle_)) {
+                        Novice::StopAudio(attackPlayHandle_);
+                    }
+                    attackPlayHandle_ = Novice::PlayAudio(attackSeHandle_, false, 0.8f);
+                }
+            }
+
             if (attackPattern_ == 1 && attackFrame_ == 4) {
                 weakPointTimer_ = kWeakPointDuration_;
             }
@@ -297,6 +315,13 @@ void Boss::Update(
                 slashVx_ = std::cos(slashAngle_) * kSlashSpeed_;
                 slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
                 isSlashActive_ = true;
+
+                if (slashSeHandle_ != -1) {
+                    if (slashPlayHandle_ != -1 && Novice::IsPlayingAudio(slashPlayHandle_)) {
+                        Novice::StopAudio(slashPlayHandle_);
+                    }
+                    slashPlayHandle_ = Novice::PlayAudio(slashSeHandle_, false, 0.8f);
+                }
             }
 
             if (attackFrame_ >= frameCount) {
@@ -534,6 +559,13 @@ void Boss::Draw() {
 void Boss::OnHitBullet() {
     if (isDead_) {
         return;
+    }
+
+    if (damageSeHandle_ != -1) {
+        if (damagePlayHandle_ != -1 && Novice::IsPlayingAudio(damagePlayHandle_)) {
+            Novice::StopAudio(damagePlayHandle_);
+        }
+        damagePlayHandle_ = Novice::PlayAudio(damageSeHandle_, false, 0.8f);
     }
 
     hitTimer_ = 10;

@@ -144,6 +144,12 @@ private:
 
     int stepSeHandle_ = -1;
     int stepPlayHandle_ = -1;
+    int damageSeHandle_ = -1;
+    int damagePlayHandle_ = -1;
+    int attackSeHandle_ = -1;
+    int attackPlayHandle_ = -1;
+    int slashSeHandle_ = -1;
+    int slashPlayHandle_ = -1;
 
     bool isAttacking_ = false;
     int attackFrame_ = 0;
