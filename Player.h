@@ -1,4 +1,5 @@
 #pragma once
+#include "Bullet.h"
 
 class Boss; // 前方宣言
 
@@ -37,7 +38,7 @@ private:
     float velocityY_ = 0.0f;
     bool isGrounded_ = true;
 
-    int hp_ = 5;
+    int hp_ = 200;
     int invincibleTimer_ = 0;
     const int kMaxInvincibleTime_ = 60;
 
@@ -47,6 +48,7 @@ private:
 
     int textureHandle_ = 0;
     int catchTextureHandle_ = 0;
+    int bulletTextureHandle_ = 0;
 
     int wireAttachSeHandle_ = 0;
     int wireDetachSeHandle_ = 0;
@@ -98,10 +100,6 @@ private:
     static const int kMaxOrbStock_ = 3;
 
     static const int kMaxBullets_ = 3;
-    float bulletX_[kMaxBullets_] = { 0.0f };
-    float bulletY_[kMaxBullets_] = { 0.0f };
-    float bulletVx_[kMaxBullets_] = { 0.0f };
-    bool isBulletActive_[kMaxBullets_] = { false };
-    float bulletRadius_ = 8.0f;
-    float bulletSpeed_ = 16.0f;
+    Bullet bullets_[kMaxBullets_];
+    float bulletRadius_ = 12.0f;
 };

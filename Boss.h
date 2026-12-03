@@ -42,6 +42,9 @@ public:
     float GetVisualCenterX() const { return x_ + kWidth_ * 0.5f; }
     float GetVisualCenterY() const { return y_ + kHeight_ * 0.55f; }
 
+    float GetVisualCenterX() const { return x_ + kWidth_ * 0.5f; }
+    float GetVisualCenterY() const { return y_ + kHeight_ * 0.55f; }
+
     float GetX() const { return x_; }
     float GetY() const { return y_; }
     int GetWidth() const { return kWidth_; }
@@ -49,6 +52,9 @@ public:
 
     void OnHitBullet();
     int GetHp() const { return hp_; }
+
+    bool IsDead() const { return isDead_; }
+    bool IsDeadFinished() const { return isDeadFinished_; }
 
 private:
     static bool LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH);

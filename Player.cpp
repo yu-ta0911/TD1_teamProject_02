@@ -75,6 +75,7 @@ namespace {
 void Player::Initialize() {
     textureHandle_ = Novice::LoadTexture("./Resources/images/playermove.png");
     catchTextureHandle_ = Novice::LoadTexture("./Resources/images/playerCatch.png");
+    bulletTextureHandle_ = Novice::LoadTexture("./Resources/images/bullet.png");
     wireAttachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wire.mp3");
     wireDetachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wireCut.mp3");
     GetPlayerAlphaData(kWidth_, kHeight_);
@@ -85,7 +86,7 @@ void Player::Initialize() {
     velocityY_ = 0.0f;
     isGrounded_ = true;
 
-    hp_ = 5;
+    hp_ = 100;
     invincibleTimer_ = 0;
 
     animationFrame_ = 0;
@@ -96,7 +97,7 @@ void Player::Initialize() {
     hookTarget_ = 0;
     orbStock_ = 0;
     for (int i = 0; i < kMaxBullets_; i++) {
-        isBulletActive_[i] = false;
+        bullets_[i].Initialize();
     }
 }
 
@@ -297,11 +298,10 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
     // 弾発射
     if (preKeys[DIK_SPACE] == 0 && keys[DIK_SPACE] != 0 && orbStock_ > 0) {
         for (int i = 0; i < kMaxBullets_; i++) {
-            if (!isBulletActive_[i]) {
-                bulletX_[i] = isLeft_ ? x_ : (x_ + kWidth_);
-                bulletY_[i] = y_ + kHeight_ * 0.5f;
-                bulletVx_[i] = isLeft_ ? -bulletSpeed_ : bulletSpeed_;
-                isBulletActive_[i] = true;
+            if (!bullets_[i].IsActive()) {
+                float startX = isLeft_ ? (x_ - bullets_[i].GetWidth()) : (x_ + kWidth_);
+                float startY = y_ + kHeight_ * 0.5f - bullets_[i].GetHeight() * 0.5f;
+                bullets_[i].Shoot(startX, startY, !isLeft_);
                 orbStock_--;
                 break;
             }
@@ -310,11 +310,10 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
 
     // 弾とボスの当たり判定（ボスの画像ピクセルに触れたらヒット）
     for (int i = 0; i < kMaxBullets_; i++) {
-        if (isBulletActive_[i]) {
-            bulletX_[i] += bulletVx_[i];
+        if (bullets_[i].IsActive()) {
+            bullets_[i].Update(windowWidth);
 
-            if (bulletX_[i] < -bulletRadius_ || bulletX_[i] > static_cast<float>(windowWidth) + bulletRadius_) {
-                isBulletActive_[i] = false;
+            if (!bullets_[i].IsActive()) {
                 continue;
             }
 
@@ -559,7 +558,13 @@ void Player::Draw() {
     }
     else if (hookTarget_ == 2) {
         Novice::DrawLine(static_cast<int>(wireStartX), static_cast<int>(wireStartY), static_cast<int>(orbX_), static_cast<int>(orbY_), 0xFFFFFFFF);
-        Novice::DrawEllipse(static_cast<int>(orbX_), static_cast<int>(orbY_), static_cast<int>(orbRadius_), static_cast<int>(orbRadius_), 0.0f, 0xFF0000FF, kFillModeSolid);
+        // ボスから引き寄せ中の弾をbullet.pngで描画
+        Novice::DrawSprite(
+            static_cast<int>(orbX_ - 16.0f),
+            static_cast<int>(orbY_ - 16.0f),
+            bulletTextureHandle_,
+            1.0f, 1.0f, 0.0f, 0xFFFFFFFF
+        );
     }
 
     bool isVisible = (invincibleTimer_ == 0) || ((invincibleTimer_ / 4) % 2 == 0);
@@ -626,15 +631,16 @@ void Player::Draw() {
 
         for (int i = 0; i < orbStock_; i++) {
             float stackX = centerX + startX + i * spacing;
-            Novice::DrawEllipse(static_cast<int>(stackX), static_cast<int>(stackY), static_cast<int>(orbRadius_), static_cast<int>(orbRadius_), 0.0f, 0xFF0000FF, kFillModeSolid);
-            Novice::DrawEllipse(static_cast<int>(stackX), static_cast<int>(stackY), static_cast<int>(orbRadius_), static_cast<int>(orbRadius_), 0.0f, 0xFFFFFFFF, kFillModeWireFrame);
+            Novice::DrawSprite(
+                static_cast<int>(stackX - 10.0f),
+                static_cast<int>(stackY - 10.0f),
+                bulletTextureHandle_,
+                0.625f, 0.625f, 0.0f, 0xFFFFFFFF
+            );
         }
     }
 
     for (int i = 0; i < kMaxBullets_; i++) {
-        if (isBulletActive_[i]) {
-            Novice::DrawEllipse(static_cast<int>(bulletX_[i]), static_cast<int>(bulletY_[i]), static_cast<int>(bulletRadius_), static_cast<int>(bulletRadius_), 0.0f, 0xFF0000FF, kFillModeSolid);
-            Novice::DrawEllipse(static_cast<int>(bulletX_[i]), static_cast<int>(bulletY_[i]), static_cast<int>(bulletRadius_), static_cast<int>(bulletRadius_), 0.0f, 0xFFFFFFFF, kFillModeWireFrame);
-        }
+        bullets_[i].Draw();
     }
 }

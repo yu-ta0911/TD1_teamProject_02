@@ -16,7 +16,7 @@ enum Scene {
 };
 
 // Windowsアプリでのエントリーポイント(main関数)
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
     // ライブラリの初期化
     Novice::Initialize(kWindowTitle, kWindowWidth, kWindowHeight);
@@ -32,6 +32,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     int enterHandle = Novice::LoadTexture("./Resources/images/Enter.png");
     int gameClearHandle = Novice::LoadTexture("./Resources/images/gameClear.png");
     int gameOverHandle = Novice::LoadTexture("./Resources/images/gameOver.png");
+
+    // チュートリアル説明画像（左から：移動、ワイヤー、オーブ回収、攻撃）
+    int tutorialMoveHandle = Novice::LoadTexture("./Resources/images/tutorialMove.png");
+    int tutorialWireHandle = Novice::LoadTexture("./Resources/images/tutorialWire.png");
+    int tutorialOrbHandle = Novice::LoadTexture("./Resources/images/tutorialOrb.png");
+    int tutorialAttackHandle = Novice::LoadTexture("./Resources/images/tutorialAttack.png");
 
     // 各クラスの生成・初期化
     Map map;
@@ -127,13 +133,23 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         case TUTORIAL:
             Novice::DrawSprite(0, 0, bgHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
             map.Draw();
+
+            // チュートリアル操作説明（左から：移動、ワイヤー、オーブ回収、攻撃）
+            {
+                const int kTutorialY = 380;
+                const float kTutorialScale = 2.0f;
+                Novice::DrawSprite(160, kTutorialY, tutorialMoveHandle, kTutorialScale, kTutorialScale, 0.0f, 0xFFFFFFFF);
+                Novice::DrawSprite(510, kTutorialY, tutorialWireHandle, kTutorialScale, kTutorialScale, 0.0f, 0xFFFFFFFF);
+                Novice::DrawSprite(860, kTutorialY, tutorialOrbHandle, kTutorialScale, kTutorialScale, 0.0f, 0xFFFFFFFF);
+                Novice::DrawSprite(1210, kTutorialY, tutorialAttackHandle, kTutorialScale, kTutorialScale, 0.0f, 0xFFFFFFFF);
+            }
+
             player.Draw();
 
             // 画面右側に「Boss stage」と「Enter」を表示
             Novice::DrawSprite(1550, 620, bossStageHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
             Novice::DrawSprite(1550, 820, enterHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 
-            Novice::ScreenPrintf(20, 20, "PLAYER HP: %d", player.GetHp());
             break;
 
         case BATTLE:
@@ -142,7 +158,53 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
             boss.Draw();
             player.Draw();
 
-            Novice::ScreenPrintf(20, 20, "PLAYER HP: %d", player.GetHp());
+            // ボスの体力バー（右上・赤・高さ36px・天井ブロック行の中央高さ）
+            {
+                int bossHpMaxWidth = 500;
+                int bossHpHeight = 36;
+                int bossHpX = kWindowWidth - bossHpMaxWidth;
+                int bossHpY = (kTileSize - bossHpHeight) / 2;
+                int currentBossHpWidth = (bossHpMaxWidth * boss.GetHp()) / boss.GetMaxHp();
+                if (currentBossHpWidth < 0) currentBossHpWidth = 0;
+
+                // 背景（黒や暗いグレー）
+                Novice::DrawBox(bossHpX, bossHpY, bossHpMaxWidth, bossHpHeight, 0.0f, 0x333333FF, kFillModeSolid);
+                // 現在のHP（赤）
+                if (currentBossHpWidth > 0) {
+                    Novice::DrawBox(bossHpX, bossHpY, currentBossHpWidth, bossHpHeight, 0.0f, 0xFF2222FF, kFillModeSolid);
+                }
+                // 枠線（白）
+                Novice::DrawBox(bossHpX, bossHpY, bossHpMaxWidth, bossHpHeight, 0.0f, 0xFFFFFFFF, kFillModeWireFrame);
+            }
+
+            // プレイヤーの体力バー（左下・緑・高さ36px・地面ブロック行の中央高さ）
+            {
+                int playerMaxHp = 100;
+                int pBarWidth = kTileSize * 5;
+                int pBarHeight = 36;
+                int pBarX = 0;
+                int pBarY = kWindowHeight - kTileSize + (kTileSize - pBarHeight) / 2;
+
+                int currentPBarWidth = (pBarWidth * player.GetHp()) / playerMaxHp;
+                if (currentPBarWidth < 0) currentPBarWidth = 0;
+
+                Novice::DrawBox(pBarX, pBarY, pBarWidth, pBarHeight, 0.0f, 0x004400FF, kFillModeSolid);
+                Novice::DrawBox(pBarX, pBarY, currentPBarWidth, pBarHeight, 0.0f, 0x00FF55FF, kFillModeSolid);
+                Novice::DrawBox(pBarX, pBarY, pBarWidth, pBarHeight, 0.0f, 0xFFFFFFFF, kFillModeWireFrame);
+            }
+
+            break;
+
+        case CLEAR:
+            Novice::DrawSprite(0, 0, clearHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+            break;
+
+        case GAMEOVER:
+            // プレイヤーは描画せず消去し、ボスはその場で動きを完全に止めたまま残す
+            Novice::DrawSprite(0, 0, bgHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+            map.Draw();
+            boss.Draw();
+            Novice::DrawSprite(0, 0, gameOverHandle, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
             break;
 
         case GAMECLEAR:
