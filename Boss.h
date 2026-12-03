@@ -93,6 +93,14 @@ private:
     int stepSeHandle_ = -1;
     int stepPlayHandle_ = -1;
 
+	//　パターン2のSEハンドル
+
+    int slashChargeSeHandle_ = -1;
+    int slashChargePlayHandle_ = -1;
+
+    int slash2SeHandle_ = -1;
+    int slash2PlayHandle_ = -1;
+
     // 攻撃の状態
     bool isAttacking_ = false;
     int attackFrame_ = 0;

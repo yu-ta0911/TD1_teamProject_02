@@ -3,7 +3,7 @@
 #include <cmath>
 #include "Map.h" // 画面サイズ（kMapWidth * kTileSize）参照用
 
-void Boss::Initialize(float playerY, int playerHeight) {
+void Boss::Initialize(float playerY, int playerHeight) { 
     leftTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveLeft.png");
     rightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveRight.png");
     leftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossAttackLeft.png");
@@ -16,6 +16,16 @@ void Boss::Initialize(float playerY, int playerHeight) {
     // 足音SEの読み込み
     stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
     stepPlayHandle_ = -1;
+
+    //パターン2の予備動作音読み込み
+    slashChargeSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
+    slashChargePlayHandle_ = -1;
+
+	// パターン2のSEの読み込み
+    slash2SeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
+    slash2PlayHandle_ = -1;
+
+    
 
     x_ = 1500.0f;
     y_ = (playerY + playerHeight) - kHeight_;
@@ -83,6 +93,22 @@ void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeigh
                 slashVx_ = std::cos(slashAngle_) * kSlashSpeed_;
                 slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
                 isSlashActive_ = true;
+
+                if (slash2SeHandle_ != -1) {
+                    if (slash2PlayHandle_ != -1) {
+                        Novice::StopAudio(slash2PlayHandle_);
+                    }
+                    slash2PlayHandle_ = Novice::PlayAudio(slash2SeHandle_, false, 0.8f);
+                }
+
+
+                if (slash2SeHandle_ != -1) {
+                    if (slash2PlayHandle_ != -1) {
+                        Novice::StopAudio(slash2PlayHandle_);
+                    }
+                    slash2PlayHandle_ = Novice::PlayAudio(slash2SeHandle_, false, 0.8f);
+                }
+
             }
 
             if (attackFrame_ >= frameCount)
@@ -130,6 +156,13 @@ void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeigh
         else
         {
             attackDrawX_ = x_ - (isLeft_ ? kSlashOffsetLeft_ : kSlashOffsetRight_);
+
+            if (slashChargeSeHandle_ != -1) {
+                if (slashChargePlayHandle_ != -1) {
+                    Novice::StopAudio(slashChargePlayHandle_);
+                }
+                slashChargePlayHandle_ = Novice::PlayAudio(slashChargeSeHandle_, false, 1.2f);
+            }
         }
         return;
     }
