@@ -39,6 +39,23 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     int tutorialOrbHandle = Novice::LoadTexture("./Resources/images/tutorialOrb.png");
     int tutorialAttackHandle = Novice::LoadTexture("./Resources/images/tutorialAttack.png");
 
+    // BGM・ジングル読み込み
+    int titleBgmHandle = Novice::LoadAudio("./Resources/sounds/TITLE.mp3");
+    int tutorialBgmHandle = Novice::LoadAudio("./Resources/sounds/tutorial.mp3");
+    int battleBgmHandle = Novice::LoadAudio("./Resources/sounds/BossBattle.mp3");
+    int clearBgmHandle = Novice::LoadAudio("./Resources/sounds/gameClear.mp3");
+
+    int currentBgmPlayHandle = -1;
+    auto SwitchBgm = [&](int audioHandle, bool isLoop, float volume) {
+        if (currentBgmPlayHandle != -1) {
+            Novice::StopAudio(currentBgmPlayHandle);
+            currentBgmPlayHandle = -1;
+        }
+        if (audioHandle != -1) {
+            currentBgmPlayHandle = Novice::PlayAudio(audioHandle, isLoop, volume);
+        }
+        };
+
     // 各クラスの生成・初期化
     Map map;
     map.Initialize();
@@ -50,6 +67,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     boss.Initialize(player.GetY(), player.GetHeight());
 
     Scene scene = TITLE;
+    SwitchBgm(titleBgmHandle, true, 0.5f);
 
     // ウィンドウの×ボタンが押されるまでループ
     while (Novice::ProcessMessage() == 0) {
@@ -68,6 +86,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
             if ((keys[DIK_SPACE] && !preKeys[DIK_SPACE]) || Novice::IsTriggerMouse(0)) {
                 player.Initialize();
                 scene = TUTORIAL;
+                SwitchBgm(tutorialBgmHandle, true, 0.5f);
             }
             break;
 
@@ -78,6 +97,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 player.Initialize();
                 boss.Initialize(player.GetY(), player.GetHeight());
                 scene = BATTLE;
+                SwitchBgm(battleBgmHandle, true, 0.5f);
             }
             break;
 
@@ -86,6 +106,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
                 if (boss.IsDeadFinished()) {
+                    SwitchBgm(clearBgmHandle, false, 0.6f);
                     scene = CLEAR;
                 }
             }
@@ -94,6 +115,8 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
                 if (player.GetHp() <= 0) {
+                    boss.StopStepSe();
+                    SwitchBgm(-1, false, 0.0f);
                     scene = GAMEOVER;
                 }
             }
@@ -102,6 +125,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         case CLEAR:
             if (keys[DIK_T] && !preKeys[DIK_T]) {
                 scene = TITLE;
+                SwitchBgm(titleBgmHandle, true, 0.5f);
             }
             break;
 
@@ -110,9 +134,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 player.Initialize();
                 boss.Initialize(player.GetY(), player.GetHeight());
                 scene = BATTLE;
+                SwitchBgm(battleBgmHandle, true, 0.5f);
             }
             if (keys[DIK_T] && !preKeys[DIK_T]) {
                 scene = TITLE;
+                SwitchBgm(titleBgmHandle, true, 0.5f);
             }
             break;
         }
