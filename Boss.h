@@ -13,6 +13,9 @@ public:
     );
     void Draw();
 
+    // 足音SEを即座に停止する
+    void StopStepSe();
+
     // プレイヤーとボス本体の接触判定
     bool CheckBodyPixelOverlap(
         const std::vector<unsigned char>& otherAlpha, int otherSheetW, int otherSheetH,

@@ -5,7 +5,6 @@
 #include "Map.h"
 
 namespace {
-    // シルエット配列生成（接触判定用）
     void BuildFallbackSilhouette(std::vector<unsigned char>& outAlpha, int& outW, int& outH, int frameW, int frameH, int frames) {
         outW = frameW * frames;
         outH = frameH;
@@ -47,6 +46,7 @@ Boss::Boss() {
     rightSlashTextureHandle_ = 0;
     deadTextureHandle_ = 0;
     stepSeHandle_ = -1;
+    stepPlayHandle_ = -1;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
     meleeCooldown_ = 0;
@@ -54,7 +54,16 @@ Boss::Boss() {
     slashBurstCooldown_ = 0;
 }
 
+void Boss::StopStepSe() {
+    if (stepPlayHandle_ != -1) {
+        Novice::StopAudio(stepPlayHandle_);
+        stepPlayHandle_ = -1;
+    }
+}
+
 void Boss::Initialize(float playerY, int playerHeight) {
+    StopStepSe();
+
     if (leftTextureHandle_ == 0) {
         leftTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveLeft.png");
         rightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveRight.png");
@@ -78,8 +87,6 @@ void Boss::Initialize(float playerY, int playerHeight) {
     isDeadFinished_ = false;
     deadFrame_ = 0;
     deadTimer_ = 0;
-
-    stepPlayHandle_ = -1;
 
     x_ = 1500.0f;
     y_ = (playerY + playerHeight) - kHeight_;
@@ -188,6 +195,7 @@ bool Boss::CheckBodyPixelOverlap(
 
 void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeight, bool playerHooked) {
     if (isDead_) {
+        StopStepSe();
         deadTimer_++;
         if (deadTimer_ >= kDeadFrameTime_) {
             deadTimer_ = 0;
@@ -221,6 +229,7 @@ void Boss::Update(
     int playerSrcX, int playerSrcY, bool playerFlipX
 ) {
     if (isDead_) {
+        StopStepSe();
         deadTimer_++;
         if (deadTimer_ >= kDeadFrameTime_) {
             deadTimer_ = 0;
@@ -265,6 +274,7 @@ void Boss::Update(
     }
 
     if (isAttacking_) {
+        StopStepSe();
         int frameTime = (attackPattern_ == 1) ? kAttackFrameTime_ : kSlashFrameTime_;
         int frameCount = (attackPattern_ == 1) ? kAttackFrameCount_ : kSlashFrameCount_;
 
@@ -273,7 +283,6 @@ void Boss::Update(
             attackTimer_ = 0;
             attackFrame_++;
 
-            // 近距離攻撃の5コマ目（index 4）になった瞬間に弱点を1秒間出現
             if (attackPattern_ == 1 && attackFrame_ == 4) {
                 weakPointTimer_ = kWeakPointDuration_;
             }
@@ -327,6 +336,7 @@ void Boss::Update(
     }
 
     if (nextPattern != 0 && attackCooldown_ <= 0) {
+        StopStepSe();
         attackPattern_ = nextPattern;
         isLeft_ = diffX < 0.0f;
         isAttacking_ = true;
@@ -373,9 +383,7 @@ void Boss::Update(
             animationFrame_ = (animationFrame_ + 1) % kWalkFrameCount_;
 
             if (stepSeHandle_ != -1) {
-                if (stepPlayHandle_ != -1) {
-                    Novice::StopAudio(stepPlayHandle_);
-                }
+                StopStepSe();
                 stepPlayHandle_ = Novice::PlayAudio(stepSeHandle_, false, 0.8f);
             }
         }
@@ -383,6 +391,7 @@ void Boss::Update(
     else {
         animationFrame_ = 0;
         animationTimer_ = 0;
+        StopStepSe();
     }
 }
 
@@ -533,6 +542,7 @@ void Boss::OnHitBullet() {
         if (hp_ <= 0) {
             hp_ = 0;
             isDead_ = true;
+            StopStepSe();
             deadFrame_ = 0;
             deadTimer_ = 0;
             isAttacking_ = false;

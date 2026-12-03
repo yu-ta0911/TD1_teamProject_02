@@ -172,7 +172,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
             // プレイヤーの体力バー（左下・緑・高さ36px・地面ブロック行の中央高さ）
             {
-                int playerMaxHp = 100;
+                int playerMaxHp = 200;
                 int pBarWidth = kTileSize * 5;
                 int pBarHeight = 36;
                 int pBarX = 0;

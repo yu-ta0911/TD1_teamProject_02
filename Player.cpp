@@ -86,7 +86,7 @@ void Player::Initialize() {
     velocityY_ = 0.0f;
     isGrounded_ = true;
 
-    hp_ = 100;
+    hp_ = 200;
     invincibleTimer_ = 0;
 
     animationFrame_ = 0;
@@ -509,7 +509,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             pLeft < boss.GetAttackHitRight() &&
             pBottom > boss.GetAttackHitTop() &&
             pTop < boss.GetAttackHitBottom()) {
-            hp_--;
+            hp_ -= 20;  
             invincibleTimer_ = kMaxInvincibleTime_;
         }
     }
@@ -522,7 +522,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         float distY = boss.GetSlashY() - nearY;
 
         if (distX * distX + distY * distY < boss.GetSlashRadius() * boss.GetSlashRadius()) {
-            hp_--;
+            hp_ -= 20  ;
             invincibleTimer_ = kMaxInvincibleTime_;
             boss.OnSlashHitPlayer();
         }
@@ -545,7 +545,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
 }
 
 void Player::Draw() {
-    Novice::ScreenPrintf(20, 20, "PLAYER HP: %d", hp_);
+    
 
     for (int i = 0; i < kNumHookPoints_; i++) {
         unsigned int hookColor = (hoveredHookIndex_ == i) ? 0xFFFF00FF : 0x00FFFFFF;
