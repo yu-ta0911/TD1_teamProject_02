@@ -13,8 +13,14 @@ public:
     );
     void Draw();
 
-    // 足音SEを即座に停止する
+    // 足音SE・BGMの制御
     void StopStepSe();
+    void StopPhase2Bgm();
+    void StopGameOverBgm();
+    void StopAllAudio();
+
+    // プレイヤー死亡時に呼び出す（第二形態BGM・足音を止めてゲームオーバーBGMを再生）
+    void OnPlayerDead();
 
     // プレイヤーとボス本体の接触判定
     bool CheckBodyPixelOverlap(
@@ -27,23 +33,39 @@ public:
     bool IsBodyPointHit(float worldX, float worldY) const;
 
     // 弱点（ピンク円）の判定・座標取得
-    bool IsWeakPointActive() const { return weakPointTimer_ > 0 && !isDead_; }
+    bool IsWeakPointActive() const { return weakPointTimer_ > 0 && !isDead_ && !isTransforming_; }
     float GetWeakPointX() const;
     float GetWeakPointY() const;
-    float GetWeakPointRadius() const { return kWeakPointRadius_; }
+    float GetWeakPointRadius() const { return (phase_ == 2) ? kSmallWeakPointRadius_ : kWeakPointRadius_; }
     bool IsWeakPointHit(float worldX, float worldY) const;
 
-    // 攻撃の当たり判定
-    bool IsMeleeAttackActive() const {
-        return !isDead_ && isAttacking_ && attackPattern_ == 1 &&
-            attackFrame_ >= kAttackHitStartFrame_ && attackFrame_ <= kAttackHitEndFrame_;
+    // 頭踏み状態・バウンド要求取得（Player側で踏んだ瞬間に上へ跳ねさせる）
+    bool IsStomped() const { return isStomped_; }
+    bool ConsumeStompBounce() {
+        if (stompBouncePending_) {
+            stompBouncePending_ = false;
+            return true;
+        }
+        return false;
     }
-    float GetAttackHitLeft() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitRight_ : kAttackHitLeft_); }
-    float GetAttackHitRight() const { return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitLeft_ : kAttackHitRight_); }
-    float GetAttackHitTop() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitTop_; }
-    float GetAttackHitBottom() const { return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitBottom_; }
 
-    bool IsSlashActive() const { return !isDead_ && isSlashActive_; }
+    // 攻撃の当たり判定（第一形態の近接攻撃 ＋ 第二形態の突進攻撃）
+    bool IsMeleeAttackActive() const {
+        if (isDead_ || isTransforming_ || isStomped_ || !isAttacking_) return false;
+        if (attackPattern_ == 1) {
+            return attackFrame_ >= kAttackHitStartFrame_ && attackFrame_ <= kAttackHitEndFrame_;
+        }
+        if (attackPattern_ == 3) {
+            return attackFrame_ == kSecondAttackHitFrame_;
+        }
+        return false;
+    }
+    float GetAttackHitLeft() const;
+    float GetAttackHitRight() const;
+    float GetAttackHitTop() const;
+    float GetAttackHitBottom() const;
+
+    bool IsSlashActive() const { return !isDead_ && !isTransforming_ && isSlashActive_; }
     float GetSlashX() const { return slashX_; }
     float GetSlashY() const { return slashY_; }
     float GetSlashRadius() const { return kSlashHitRadius_; }
@@ -59,8 +81,12 @@ public:
 
     void OnHitBullet();
     int GetHp() const { return hp_; }
-    int GetMaxHp() const { return kMaxHp_; }
+    int GetMaxHp() const { return (phase_ == 2) ? kPhase2MaxHp_ : kMaxHp_; }
 
+    // 形態・状態取得
+    int GetPhase() const { return phase_; }
+    bool IsPhase2() const { return phase_ == 2; }
+    bool IsTransforming() const { return isTransforming_; }
     bool IsDead() const { return isDead_; }
     bool IsDeadFinished() const { return isDeadFinished_; }
 
@@ -71,11 +97,12 @@ private:
     const int kHeight_ = 288;
     const float kStopDistance_ = 0.0f;
     const float kSpeed_ = 0.8f;
+    const float kPhase2Speed_ = 1.2f; // 第二形態の移動速度
 
     const int kAnimationSpeed_ = 45;
     const int kWalkFrameCount_ = 4;
 
-    // 攻撃アニメーション（9コマ、1コマ465x471）
+    // 第一形態・攻撃アニメーション（9コマ、1コマ465x471）
     const int kAttackFrameWidth_ = 465;
     const int kAttackFrameHeight_ = 471;
     const int kAttackFrameCount_ = 9;
@@ -90,10 +117,18 @@ private:
     const float kAttackRange_ = 300.0f;
 
     // 弱点（ピンク円）設定
-    const int kWeakPointDuration_ = 60;    // 1秒間（60fps × 1）
-    const float kWeakPointRadius_ = 22.0f;
+    const int kWeakPointDuration_ = 60;          // 第一形態の弱点表示時間（1秒）
+    const int kStompWeakPointDuration_ = 90;     // 第二形態・頭踏み時の弱点表示時間（1.5秒）
+    const float kWeakPointRadius_ = 22.0f;       // 第一形態の弱点半径
+    const float kSmallWeakPointRadius_ = 13.0f;  // 第二形態の小さい弱点半径
 
-    // 近接攻撃のダメージ矩形（右向き基準・斬撃が振るわれる範囲）
+    // 第二形態・頭踏みアニメーション（BossLeftStanp .png / BossRightStanp .png: 4コマ）
+    const int kStompFrameCount_ = 4;
+    const int kStompFrameTime_ = 15;   // 1コマあたりのフレーム数（合計60フレーム + 最後の姿勢維持）
+    const int kStompHoldTime_ = 30;    // しゃがみ切った姿勢を維持するフレーム数
+    const int kStompCooldown_ = 45;    // 連続踏み防止クールタイム
+
+    // 第一形態・近接攻撃のダメージ矩形（右向き基準・斬撃が振るわれる範囲）
     const float kAttackHitLeft_ = 160.0f;
     const float kAttackHitRight_ = 455.0f;
     const float kAttackHitTop_ = 100.0f;
@@ -115,14 +150,31 @@ private:
     const float kSlashBaseAngle_ = 0.65f;
     const float kPi_ = 3.14159265f;
 
-    // 死亡アニメーション（BossDead.png: 6210x471 = 9コマ、1コマ690x471）
+    // 第二形態・地上突進攻撃（BossSecondAttackLeft/Right.png: 4コマ）
+    const int kSecondAttackFrameCount_ = 4;
+    const int kSecondAttackFrameTime_ = 11;     // 1〜3コマ目の溜め時間（各11フレーム）
+    const int kSecondAttackLungeFrameTime_ = 18; // 4コマ目（突進到達までの時間）
+    const int kSecondAttackHitFrame_ = 3;       // 4コマ目（index 3）に突進＆当たり判定発生
+    const float kSecondAttackRange_ = 1600.0f;  // 突進を開始する距離
+    const float kSecondAttackMaxSpeed_ = 45.0f; // 1フレームあたりの最大突進速度上限
+    const int kSecondAttackCooldown_ = 180;     // 攻撃後のクールタイム（3秒 = 60fps × 3）
+
+    // 死亡・形態移行アニメーション（BossDead.png: 6210x471 = 9コマ、1コマ690x471）
     const int kDeadFrameWidth_ = 690;
     const int kDeadFrameHeight_ = 471;
     const int kDeadFrameCount_ = 9;
     const int kDeadFrameTime_ = 18;
+    const int kTransformTriggerFrame_ = 5; // 5枚目(index 4)再生後に第二形態へ移行
 
     float x_ = 1500.0f;
     float y_ = 0.0f;
+
+    // 前フレームのプレイヤー足元Y座標（上から踏みつけたかの判定用）
+    float prevPlayerBottom_ = 0.0f;
+    bool hasPrevPlayerBottom_ = false;
+
+    // 第二形態・地上突進用の横移動速度
+    float lungeVx_ = 0.0f;
 
     int animationFrame_ = 0;
     int animationTimer_ = 0;
@@ -130,18 +182,51 @@ private:
     int hitTimer_ = 0;
 
     const int kMaxHp_ = 140;
+    const int kPhase2MaxHp_ = 180;
     int hp_ = kMaxHp_;
 
-    // 死亡アニメーション用
+    // 形態・死亡アニメーション用
+    int phase_ = 1;
+    bool isTransforming_ = false;
     bool isDead_ = false;
     bool isDeadFinished_ = false;
     int deadFrame_ = 0;
     int deadTimer_ = 0;
     int deadTextureHandle_ = 0;
 
+    // 第二形態・頭踏まれアニメーション用
+    bool isStomped_ = false;
+    int stompFrame_ = 0;
+    int stompTimer_ = 0;
+    int stompHoldTimer_ = 0;
+    int stompCooldown_ = 0;
+    bool stompBouncePending_ = false;
+    int leftStompTextureHandle_ = 0;
+    int rightStompTextureHandle_ = 0;
+    int leftStompFrameW_ = 327;
+    int leftStompFrameH_ = 288;
+    int rightStompFrameW_ = 327;
+    int rightStompFrameH_ = 288;
+
+    // 移動テクスチャ（第一形態 / 第二形態）
     int leftTextureHandle_ = 0;
     int rightTextureHandle_ = 0;
+    int secondLeftTextureHandle_ = 0;
+    int secondRightTextureHandle_ = 0;
+    int secondLeftFrameW_ = 327;
+    int secondLeftFrameH_ = 288;
+    int secondRightFrameW_ = 327;
+    int secondRightFrameH_ = 288;
 
+    // 第二形態攻撃テクスチャ
+    int secondLeftAttackTextureHandle_ = 0;
+    int secondRightAttackTextureHandle_ = 0;
+    int secondLeftAttackFrameW_ = 380;
+    int secondLeftAttackFrameH_ = 288;
+    int secondRightAttackFrameW_ = 380;
+    int secondRightAttackFrameH_ = 288;
+
+    // サウンド・BGMハンドル
     int stepSeHandle_ = -1;
     int stepPlayHandle_ = -1;
     int damageSeHandle_ = -1;
@@ -150,6 +235,10 @@ private:
     int attackPlayHandle_ = -1;
     int slashSeHandle_ = -1;
     int slashPlayHandle_ = -1;
+    int phase2BgmHandle_ = -1;
+    int phase2BgmPlayHandle_ = -1;
+    int gameOverBgmHandle_ = -1;
+    int gameOverBgmPlayHandle_ = -1;
 
     bool isAttacking_ = false;
     int attackFrame_ = 0;

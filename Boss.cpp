@@ -1,7 +1,10 @@
 #include "Boss.h"
 #include <Novice.h>
+#include <Windows.h>
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <string>
 #include "Map.h"
 
 namespace {
@@ -25,6 +28,44 @@ namespace {
             }
         }
     }
+
+    bool GetPngDimensions(const char* relPath, int& outW, int& outH) {
+        std::ifstream file(relPath, std::ios::binary);
+        if (!file) {
+            char exePath[MAX_PATH] = {};
+            GetModuleFileNameA(nullptr, exePath, MAX_PATH);
+            std::string dir(exePath);
+            size_t pos = dir.find_last_of("\\/");
+            if (pos != std::string::npos) {
+                dir = dir.substr(0, pos + 1);
+                file.open(dir + relPath, std::ios::binary);
+            }
+        }
+        if (!file) return false;
+
+        unsigned char header[24] = {};
+        file.read(reinterpret_cast<char*>(header), 24);
+        if (file.gcount() != 24) return false;
+
+        outW = (header[16] << 24) | (header[17] << 16) | (header[18] << 8) | header[19];
+        outH = (header[20] << 24) | (header[21] << 16) | (header[22] << 8) | header[23];
+        return (outW > 0 && outH > 0);
+    }
+
+    int LoadTextureWithFallback(const char* primaryPath, const char* fallbackPath, int& outW, int& outH, int frameCount) {
+        int texW = 0, texH = 0;
+        if (GetPngDimensions(primaryPath, texW, texH)) {
+            outW = texW / frameCount;
+            outH = texH;
+            return Novice::LoadTexture(primaryPath);
+        }
+        if (fallbackPath != nullptr && GetPngDimensions(fallbackPath, texW, texH)) {
+            outW = texW / frameCount;
+            outH = texH;
+            return Novice::LoadTexture(fallbackPath);
+        }
+        return Novice::LoadTexture(primaryPath);
+    }
 }
 
 bool Boss::LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH) {
@@ -38,6 +79,24 @@ bool Boss::LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlph
 Boss::Boss() {
     leftTextureHandle_ = 0;
     rightTextureHandle_ = 0;
+    secondLeftTextureHandle_ = 0;
+    secondRightTextureHandle_ = 0;
+    secondLeftFrameW_ = kWidth_;
+    secondLeftFrameH_ = kHeight_;
+    secondRightFrameW_ = kWidth_;
+    secondRightFrameH_ = kHeight_;
+    secondLeftAttackTextureHandle_ = 0;
+    secondRightAttackTextureHandle_ = 0;
+    secondLeftAttackFrameW_ = 380;
+    secondLeftAttackFrameH_ = kHeight_;
+    secondRightAttackFrameW_ = 380;
+    secondRightAttackFrameH_ = kHeight_;
+    leftStompTextureHandle_ = 0;
+    rightStompTextureHandle_ = 0;
+    leftStompFrameW_ = kWidth_;
+    leftStompFrameH_ = kHeight_;
+    rightStompFrameW_ = kWidth_;
+    rightStompFrameH_ = kHeight_;
     leftAttackTextureHandle_ = 0;
     rightAttackTextureHandle_ = 0;
     leftSlashSheetHandle_ = 0;
@@ -53,11 +112,26 @@ Boss::Boss() {
     attackPlayHandle_ = -1;
     slashSeHandle_ = -1;
     slashPlayHandle_ = -1;
+    phase2BgmHandle_ = -1;
+    phase2BgmPlayHandle_ = -1;
+    gameOverBgmHandle_ = -1;
+    gameOverBgmPlayHandle_ = -1;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
     meleeCooldown_ = 0;
     slashCount_ = 0;
     slashBurstCooldown_ = 0;
+    phase_ = 1;
+    isTransforming_ = false;
+    isStomped_ = false;
+    stompFrame_ = 0;
+    stompTimer_ = 0;
+    stompHoldTimer_ = 0;
+    stompCooldown_ = 0;
+    stompBouncePending_ = false;
+    prevPlayerBottom_ = 0.0f;
+    hasPrevPlayerBottom_ = false;
+    lungeVx_ = 0.0f;
 }
 
 void Boss::StopStepSe() {
@@ -67,12 +141,60 @@ void Boss::StopStepSe() {
     }
 }
 
-void Boss::Initialize(float playerY, int playerHeight) {
+void Boss::StopPhase2Bgm() {
+    if (phase2BgmPlayHandle_ != -1) {
+        Novice::StopAudio(phase2BgmPlayHandle_);
+        phase2BgmPlayHandle_ = -1;
+    }
+}
+
+void Boss::StopGameOverBgm() {
+    if (gameOverBgmPlayHandle_ != -1) {
+        Novice::StopAudio(gameOverBgmPlayHandle_);
+        gameOverBgmPlayHandle_ = -1;
+    }
+}
+
+void Boss::StopAllAudio() {
     StopStepSe();
+    StopPhase2Bgm();
+    StopGameOverBgm();
+}
+
+void Boss::OnPlayerDead() {
+    StopStepSe();
+    StopPhase2Bgm();
+
+    if (gameOverBgmHandle_ != -1) {
+        if (gameOverBgmPlayHandle_ == -1 || !Novice::IsPlayingAudio(gameOverBgmPlayHandle_)) {
+            gameOverBgmPlayHandle_ = Novice::PlayAudio(gameOverBgmHandle_, true, 0.7f);
+        }
+    }
+}
+
+void Boss::Initialize(float playerY, int playerHeight) {
+    StopAllAudio();
 
     if (leftTextureHandle_ == 0) {
         leftTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveLeft.png");
         rightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveRight.png");
+        secondLeftTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondMoveLeft.png");
+        secondRightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondMoveRight.png");
+        secondLeftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackLeft.png");
+        secondRightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackRight.png");
+
+        // 頭踏みアニメーション（半角スペースあり・なし両対応）
+        leftStompTextureHandle_ = LoadTextureWithFallback(
+            "./Resources/images/BossLeftStanp .png",
+            "./Resources/images/BossLeftStanp.png",
+            leftStompFrameW_, leftStompFrameH_, kStompFrameCount_
+        );
+        rightStompTextureHandle_ = LoadTextureWithFallback(
+            "./Resources/images/BossRightStanp .png",
+            "./Resources/images/BossRightStanp.png",
+            rightStompFrameW_, rightStompFrameH_, kStompFrameCount_
+        );
+
         leftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossattackLeft.png");
         rightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossattackRight.png");
         leftSlashSheetHandle_ = Novice::LoadTexture("./Resources/images/BossSlashLeft.png");
@@ -80,10 +202,31 @@ void Boss::Initialize(float playerY, int playerHeight) {
         leftSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/slashLeft.png");
         rightSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/slashRight.png");
         deadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossDead.png");
+
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
         attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
         slashSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
+        phase2BgmHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossBattle.mp3");
+        gameOverBgmHandle_ = Novice::LoadAudio("./Resources/sounds/gameOver.mp3");
+
+        int texW = 0, texH = 0;
+        if (GetPngDimensions("./Resources/images/BossSecondMoveLeft.png", texW, texH)) {
+            secondLeftFrameW_ = texW / kWalkFrameCount_;
+            secondLeftFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondMoveRight.png", texW, texH)) {
+            secondRightFrameW_ = texW / kWalkFrameCount_;
+            secondRightFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondAttackLeft.png", texW, texH)) {
+            secondLeftAttackFrameW_ = texW / kSecondAttackFrameCount_;
+            secondLeftAttackFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondAttackRight.png", texW, texH)) {
+            secondRightAttackFrameW_ = texW / kSecondAttackFrameCount_;
+            secondRightAttackFrameH_ = texH;
+        }
 
         BuildFallbackSilhouette(leftMoveAlpha_, leftMoveSheetW_, leftMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
         BuildFallbackSilhouette(rightMoveAlpha_, rightMoveSheetW_, rightMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
@@ -91,14 +234,28 @@ void Boss::Initialize(float playerY, int playerHeight) {
         BuildFallbackSilhouette(playerCatchAlpha_, playerCatchSheetW_, playerCatchSheetH_, 64, 64, 1);
     }
 
+    // 第一形態から開始
+    phase_ = 1;
+    isTransforming_ = false;
     hp_ = kMaxHp_;
     isDead_ = false;
     isDeadFinished_ = false;
     deadFrame_ = 0;
     deadTimer_ = 0;
 
+    isStomped_ = false;
+    stompFrame_ = 0;
+    stompTimer_ = 0;
+    stompHoldTimer_ = 0;
+    stompCooldown_ = 0;
+    stompBouncePending_ = false;
+    prevPlayerBottom_ = playerY + playerHeight;
+    hasPrevPlayerBottom_ = false;
+
     x_ = 1500.0f;
     y_ = (playerY + playerHeight) - kHeight_;
+
+    lungeVx_ = 0.0f;
 
     animationFrame_ = 0;
     animationTimer_ = 0;
@@ -118,8 +275,44 @@ void Boss::Initialize(float playerY, int playerHeight) {
     weakPointTimer_ = 0;
 }
 
+float Boss::GetAttackHitLeft() const {
+    if (attackPattern_ == 3) {
+        int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
+        float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+        return isLeft_ ? drawX : (drawX + frameW * 0.45f);
+    }
+    return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitRight_ : kAttackHitLeft_);
+}
+
+float Boss::GetAttackHitRight() const {
+    if (attackPattern_ == 3) {
+        int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
+        float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+        return isLeft_ ? (drawX + frameW * 0.55f) : (drawX + frameW);
+    }
+    return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitLeft_ : kAttackHitRight_);
+}
+
+float Boss::GetAttackHitTop() const {
+    if (attackPattern_ == 3) {
+        int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
+        float drawY = y_ + kHeight_ - frameH;
+        return drawY + frameH * 0.15f;
+    }
+    return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitTop_;
+}
+
+float Boss::GetAttackHitBottom() const {
+    if (attackPattern_ == 3) {
+        int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
+        float drawY = y_ + kHeight_ - frameH;
+        return drawY + frameH * 0.90f;
+    }
+    return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitBottom_;
+}
+
 bool Boss::IsBodyPointHit(float worldX, float worldY) const {
-    if (isDead_) {
+    if (isDead_ || isTransforming_) {
         return false;
     }
 
@@ -150,7 +343,10 @@ bool Boss::CheckBodyPixelOverlap(
     int otherSrcX, int otherSrcY, int otherW, int otherH,
     float otherX, float otherY, bool otherFlipX
 ) const {
-    if (isDead_ || otherAlpha.empty()) {
+    if (isDead_ || isTransforming_ || isStomped_ || otherAlpha.empty()) {
+        return false;
+    }
+    if (phase_ == 2 && (otherY + otherH) <= (y_ + kHeight_ * 0.45f)) {
         return false;
     }
 
@@ -237,6 +433,11 @@ void Boss::Update(
     const std::vector<unsigned char>& playerAlpha, int playerSheetW, int playerSheetH,
     int playerSrcX, int playerSrcY, bool playerFlipX
 ) {
+    float playerBottom = playerY + playerHeight;
+    float prevBottom = hasPrevPlayerBottom_ ? prevPlayerBottom_ : playerBottom;
+    prevPlayerBottom_ = playerBottom;
+    hasPrevPlayerBottom_ = true;
+
     if (isDead_) {
         StopStepSe();
         deadTimer_++;
@@ -252,6 +453,42 @@ void Boss::Update(
         return;
     }
 
+    // 死亡アニメーション5枚目の直後に第二形態へ移行
+    if (isTransforming_) {
+        StopStepSe();
+        if (hitTimer_ > 0) {
+            hitTimer_--;
+        }
+
+        deadTimer_++;
+        if (deadTimer_ >= kDeadFrameTime_) {
+            deadTimer_ = 0;
+            deadFrame_++;
+
+            if (deadFrame_ >= kTransformTriggerFrame_) {
+                isTransforming_ = false;
+                phase_ = 2;
+                hp_ = kPhase2MaxHp_;
+                deadFrame_ = 0;
+                animationFrame_ = 0;
+                animationTimer_ = 0;
+
+                // 第二形態BGM（LastBossBattle.mp3）をループ再生
+                if (phase2BgmHandle_ != -1) {
+                    StopPhase2Bgm();
+                    phase2BgmPlayHandle_ = Novice::PlayAudio(phase2BgmHandle_, true, 0.7f);
+                }
+
+                // 移行直後の行動リセット
+                attackCooldown_ = 60;
+                meleeCooldown_ = 0;
+                slashBurstCooldown_ = 0;
+                slashCount_ = 0;
+            }
+        }
+        return;
+    }
+
     if (hitTimer_ > 0) {
         hitTimer_--;
     }
@@ -260,12 +497,82 @@ void Boss::Update(
         weakPointTimer_--;
     }
 
+    if (stompCooldown_ > 0) {
+        stompCooldown_--;
+    }
+
     if (meleeCooldown_ > 0) {
         meleeCooldown_--;
     }
 
     if (slashBurstCooldown_ > 0) {
         slashBurstCooldown_--;
+    }
+
+    // 第二形態：頭を踏まれた後のアニメーション・硬直処理
+    if (isStomped_) {
+        StopStepSe();
+        if (stompFrame_ < kStompFrameCount_ - 1) {
+            stompTimer_++;
+            if (stompTimer_ >= kStompFrameTime_) {
+                stompTimer_ = 0;
+                stompFrame_++;
+            }
+        }
+        else {
+            // しゃがみ切った4コマ目を一定時間維持
+            stompHoldTimer_++;
+            if (stompHoldTimer_ >= kStompHoldTime_) {
+                isStomped_ = false;
+                stompFrame_ = 0;
+                stompTimer_ = 0;
+                stompHoldTimer_ = 0;
+                stompCooldown_ = kStompCooldown_;
+                attackCooldown_ = 45;
+            }
+        }
+        return;
+    }
+
+    // 第二形態：プレイヤーが上からボスの頭を踏んだかの判定
+    if (phase_ == 2 && !playerHooked && stompCooldown_ <= 0) {
+        float headTop = y_;
+        float headBottom = y_ + kHeight_ * 0.42f;
+        float headLeft = x_ + kWidth_ * 0.20f;
+        float headRight = x_ + kWidth_ * 0.80f;
+
+        float pLeft = playerX;
+        float pRight = playerX + playerWidth;
+
+        bool overlapX = (pRight >= headLeft) && (pLeft <= headRight);
+        bool inHeadZone = (playerBottom >= headTop) && (playerBottom <= headBottom);
+        bool comingFromAbove = (prevBottom <= headBottom) && (playerBottom >= prevBottom - 1.0f);
+
+        if (overlapX && inHeadZone && comingFromAbove) {
+            StopStepSe();
+            isStomped_ = true;
+            stompFrame_ = 0;
+            stompTimer_ = 0;
+            stompHoldTimer_ = 0;
+            stompBouncePending_ = true;
+
+            // 進行中の攻撃があれば中断してひるませる
+            isAttacking_ = false;
+            attackFrame_ = 0;
+            attackTimer_ = 0;
+            lungeVx_ = 0.0f;
+
+            // ボス本体の胴体付近に触れた状態で小さいピンク弱点を出現させる
+            weakPointTimer_ = kStompWeakPointDuration_;
+
+            if (damageSeHandle_ != -1) {
+                if (damagePlayHandle_ != -1 && Novice::IsPlayingAudio(damagePlayHandle_)) {
+                    Novice::StopAudio(damagePlayHandle_);
+                }
+                damagePlayHandle_ = Novice::PlayAudio(damageSeHandle_, false, 0.85f);
+            }
+            return;
+        }
     }
 
     float bossCenterX = x_ + kWidth_ * 0.5f;
@@ -284,6 +591,65 @@ void Boss::Update(
 
     if (isAttacking_) {
         StopStepSe();
+
+        // 第二形態：地上突進攻撃（attackPattern_ == 3）
+        if (attackPattern_ == 3) {
+            int frameTime = (attackFrame_ == kSecondAttackHitFrame_) ? kSecondAttackLungeFrameTime_ : kSecondAttackFrameTime_;
+
+            // 1〜3コマ目の溜め中はプレイヤーの方を向き続ける
+            if (attackFrame_ < kSecondAttackHitFrame_) {
+                if (diffX < -5.0f) isLeft_ = true;
+                else if (diffX > 5.0f) isLeft_ = false;
+            }
+
+            // 4コマ目（突進）の間、地面の上を横方向（X軸）にプレイヤーの位置まで一気に滑走
+            if (attackFrame_ == kSecondAttackHitFrame_) {
+                x_ += lungeVx_;
+
+                // マップ左右端の壁を超えないように制限
+                float minX = static_cast<float>(kTileSize);
+                float maxX = static_cast<float>((kMapWidth - 1) * kTileSize - kWidth_);
+                if (x_ < minX) x_ = minX;
+                if (x_ > maxX) x_ = maxX;
+            }
+
+            attackTimer_++;
+            if (attackTimer_ >= frameTime) {
+                attackTimer_ = 0;
+                attackFrame_++;
+
+                // 4コマ目に入った瞬間に、今のプレイヤーのX座標まで到達する速度を計算
+                if (attackFrame_ == kSecondAttackHitFrame_) {
+                    if (diffX < -5.0f) isLeft_ = true;
+                    else if (diffX > 5.0f) isLeft_ = false;
+
+                    float targetX = playerCenterX - kWidth_ * 0.5f;
+                    float dx = targetX - x_;
+                    float frames = static_cast<float>(kSecondAttackLungeFrameTime_);
+                    lungeVx_ = dx / frames;
+
+                    if (lungeVx_ > kSecondAttackMaxSpeed_) lungeVx_ = kSecondAttackMaxSpeed_;
+                    if (lungeVx_ < -kSecondAttackMaxSpeed_) lungeVx_ = -kSecondAttackMaxSpeed_;
+
+                    if (attackSeHandle_ != -1) {
+                        if (attackPlayHandle_ != -1 && Novice::IsPlayingAudio(attackPlayHandle_)) {
+                            Novice::StopAudio(attackPlayHandle_);
+                        }
+                        attackPlayHandle_ = Novice::PlayAudio(attackSeHandle_, false, 0.85f);
+                    }
+                }
+
+                if (attackFrame_ >= kSecondAttackFrameCount_) {
+                    isAttacking_ = false;
+                    attackFrame_ = 0;
+                    lungeVx_ = 0.0f;
+                    attackCooldown_ = kSecondAttackCooldown_;
+                }
+            }
+            return;
+        }
+
+        // 第一形態の攻撃処理（pattern 1 / 2）
         int frameTime = (attackPattern_ == 1) ? kAttackFrameTime_ : kSlashFrameTime_;
         int frameCount = (attackPattern_ == 1) ? kAttackFrameCount_ : kSlashFrameCount_;
 
@@ -352,18 +718,37 @@ void Boss::Update(
         attackCooldown_--;
     }
 
+    // プレイヤーが地面に着地しているか判定（ボスの足元高さとほぼ同じ高さでフック中でない）
+    float groundFootY = y_ + kHeight_;
+    float playerFootY = playerY + playerHeight;
+    bool isPlayerOnGround = (!playerHooked) && (std::abs(playerFootY - groundFootY) <= 8.0f);
+
     int nextPattern = 0;
-    if (!playerHooked && meleeCooldown_ <= 0 && std::abs(diffX) <= kAttackRange_) {
-        nextPattern = 1;
+    if (phase_ == 2) {
+        // 第二形態：クールタイム後、プレイヤーが地面についている時だけ地上突進攻撃を開始
+        if (isPlayerOnGround && std::abs(diffX) <= kSecondAttackRange_) {
+            nextPattern = 3;
+        }
     }
-    else if (slashBurstCooldown_ <= 0) {
-        nextPattern = 2;
+    else {
+        // 第一形態：近接斬撃 or 遠距離スラッシュ
+        if (!playerHooked && meleeCooldown_ <= 0 && std::abs(diffX) <= kAttackRange_) {
+            nextPattern = 1;
+        }
+        else if (slashBurstCooldown_ <= 0) {
+            nextPattern = 2;
+        }
     }
 
     if (nextPattern != 0 && attackCooldown_ <= 0) {
         StopStepSe();
         attackPattern_ = nextPattern;
-        isLeft_ = diffX < 0.0f;
+        if (diffX < -5.0f) {
+            isLeft_ = true;
+        }
+        else if (diffX > 5.0f) {
+            isLeft_ = false;
+        }
         isAttacking_ = true;
         attackFrame_ = 0;
         attackTimer_ = 0;
@@ -374,29 +759,30 @@ void Boss::Update(
             attackDrawX_ = isLeft_ ? x_ - (kAttackFrameWidth_ - kWidth_) : x_;
             meleeCooldown_ = kMeleeCooldown_;
         }
-        else {
+        else if (attackPattern_ == 2) {
             attackDrawX_ = x_ - (isLeft_ ? kSlashOffsetLeft_ : kSlashOffsetRight_);
         }
         return;
     }
 
     bool isMoving = false;
+    float currentSpeed = (phase_ == 2) ? kPhase2Speed_ : kSpeed_;
 
     if (std::abs(diffX) > kStopDistance_) {
         float prevX = x_;
-        if (diffX < 0.0f) {
-            x_ -= kSpeed_;
+        if (diffX < -5.0f) {
+            x_ -= currentSpeed;
             isLeft_ = true;
         }
-        else {
-            x_ += kSpeed_;
+        else if (diffX > 5.0f) {
+            x_ += currentSpeed;
             isLeft_ = false;
         }
 
         if (CheckBodyPixelOverlap(playerAlpha, playerSheetW, playerSheetH, playerSrcX, playerSrcY, playerWidth, playerHeight, playerX, playerY, playerFlipX)) {
             x_ = prevX;
         }
-        else {
+        else if (std::abs(diffX) > 5.0f) {
             isMoving = true;
         }
     }
@@ -423,6 +809,9 @@ void Boss::Update(
 void Boss::Draw() {
     if (!isPrewarmed_) {
         int preloadHandles[] = {
+            secondLeftTextureHandle_, secondRightTextureHandle_,
+            secondLeftAttackTextureHandle_, secondRightAttackTextureHandle_,
+            leftStompTextureHandle_, rightStompTextureHandle_,
             leftAttackTextureHandle_, rightAttackTextureHandle_,
             leftSlashSheetHandle_, rightSlashSheetHandle_,
             leftSlashTextureHandle_, rightSlashTextureHandle_,
@@ -440,7 +829,12 @@ void Boss::Draw() {
         isPrewarmed_ = true;
     }
 
-    if (isDead_) {
+    // 死亡アニメーション・形態移行アニメーション
+    if (isDead_ || isTransforming_) {
+        if (isDead_) {
+            return;
+        }
+
         int drawW = kDeadFrameWidth_;
         int drawH = kDeadFrameHeight_;
         int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - drawW * 0.5f);
@@ -499,65 +893,132 @@ void Boss::Draw() {
         );
     }
 
-    int handle = isLeft_ ? leftTextureHandle_ : rightTextureHandle_;
     unsigned int color = (hitTimer_ > 0) ? 0xFF4444FF : 0xFFFFFFFF;
 
-    if (isAttacking_ && attackPattern_ == 2) {
-        int slashSheetHandle = isLeft_ ? leftSlashSheetHandle_ : rightSlashSheetHandle_;
-        int drawX = static_cast<int>(attackDrawX_);
-        int drawY = static_cast<int>(y_) + kHeight_ - kSlashFrameHeight_;
+    // 第二形態（phase_ == 2）の描画
+    if (phase_ == 2) {
+        // 頭を踏まれたアニメーション（BossLeftStanp .png / BossRightStanp .png）
+        if (isStomped_) {
+            int handle = isLeft_ ? leftStompTextureHandle_ : rightStompTextureHandle_;
+            int frameW = isLeft_ ? leftStompFrameW_ : rightStompFrameW_;
+            int frameH = isLeft_ ? leftStompFrameH_ : rightStompFrameH_;
 
-        Novice::DrawQuad(
-            drawX, drawY,
-            drawX + kSlashFrameWidth_, drawY,
-            drawX, drawY + kSlashFrameHeight_,
-            drawX + kSlashFrameWidth_, drawY + kSlashFrameHeight_,
-            attackFrame_ * kSlashFrameWidth_, 0,
-            kSlashFrameWidth_, kSlashFrameHeight_,
-            slashSheetHandle,
-            color
-        );
-    }
-    else if (isAttacking_) {
-        int attackHandle = isLeft_ ? leftAttackTextureHandle_ : rightAttackTextureHandle_;
-        int drawX = static_cast<int>(attackDrawX_);
-        int drawY = static_cast<int>(y_) + kHeight_ - kAttackFrameHeight_;
+            int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
+            int drawY = static_cast<int>(y_ + kHeight_ - frameH);
 
-        Novice::DrawQuad(
-            drawX, drawY,
-            drawX + kAttackFrameWidth_, drawY,
-            drawX, drawY + kAttackFrameHeight_,
-            drawX + kAttackFrameWidth_, drawY + kAttackFrameHeight_,
-            attackFrame_ * kAttackFrameWidth_, 0,
-            kAttackFrameWidth_, kAttackFrameHeight_,
-            attackHandle,
-            color
-        );
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + frameW, drawY,
+                drawX, drawY + frameH,
+                drawX + frameW, drawY + frameH,
+                stompFrame_ * frameW, 0,
+                frameW, frameH,
+                handle,
+                color
+            );
+        }
+        else if (isAttacking_ && attackPattern_ == 3) {
+            int handle = isLeft_ ? secondLeftAttackTextureHandle_ : secondRightAttackTextureHandle_;
+            int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
+            int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
+
+            int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
+            int drawY = static_cast<int>(y_ + kHeight_ - frameH);
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + frameW, drawY,
+                drawX, drawY + frameH,
+                drawX + frameW, drawY + frameH,
+                attackFrame_ * frameW, 0,
+                frameW, frameH,
+                handle,
+                color
+            );
+        }
+        else {
+            int handle = isLeft_ ? secondLeftTextureHandle_ : secondRightTextureHandle_;
+            int frameW = isLeft_ ? secondLeftFrameW_ : secondRightFrameW_;
+            int frameH = isLeft_ ? secondLeftFrameH_ : secondRightFrameH_;
+
+            int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
+            int drawY = static_cast<int>(y_ + kHeight_ - frameH);
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + frameW, drawY,
+                drawX, drawY + frameH,
+                drawX + frameW, drawY + frameH,
+                animationFrame_ * frameW, 0,
+                frameW, frameH,
+                handle,
+                color
+            );
+        }
     }
+    // 第一形態（phase_ == 1）の描画
     else {
-        Novice::DrawQuad(
-            static_cast<int>(x_), static_cast<int>(y_),
-            static_cast<int>(x_ + kWidth_), static_cast<int>(y_),
-            static_cast<int>(x_), static_cast<int>(y_ + kHeight_),
-            static_cast<int>(x_ + kWidth_), static_cast<int>(y_ + kHeight_),
-            animationFrame_ * kWidth_, 0,
-            kWidth_, kHeight_,
-            handle,
-            color
-        );
+        int handle = isLeft_ ? leftTextureHandle_ : rightTextureHandle_;
+
+        if (isAttacking_ && attackPattern_ == 2) {
+            int slashSheetHandle = isLeft_ ? leftSlashSheetHandle_ : rightSlashSheetHandle_;
+            int drawX = static_cast<int>(attackDrawX_);
+            int drawY = static_cast<int>(y_) + kHeight_ - kSlashFrameHeight_;
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + kSlashFrameWidth_, drawY,
+                drawX, drawY + kSlashFrameHeight_,
+                drawX + kSlashFrameWidth_, drawY + kSlashFrameHeight_,
+                attackFrame_ * kSlashFrameWidth_, 0,
+                kSlashFrameWidth_, kSlashFrameHeight_,
+                slashSheetHandle,
+                color
+            );
+        }
+        else if (isAttacking_) {
+            int attackHandle = isLeft_ ? leftAttackTextureHandle_ : rightAttackTextureHandle_;
+            int drawX = static_cast<int>(attackDrawX_);
+            int drawY = static_cast<int>(y_) + kHeight_ - kAttackFrameHeight_;
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + kAttackFrameWidth_, drawY,
+                drawX, drawY + kAttackFrameHeight_,
+                drawX + kAttackFrameWidth_, drawY + kAttackFrameHeight_,
+                attackFrame_ * kAttackFrameWidth_, 0,
+                kAttackFrameWidth_, kAttackFrameHeight_,
+                attackHandle,
+                color
+            );
+        }
+        else {
+            Novice::DrawQuad(
+                static_cast<int>(x_), static_cast<int>(y_),
+                static_cast<int>(x_ + kWidth_), static_cast<int>(y_),
+                static_cast<int>(x_), static_cast<int>(y_ + kHeight_),
+                static_cast<int>(x_ + kWidth_), static_cast<int>(y_ + kHeight_),
+                animationFrame_ * kWidth_, 0,
+                kWidth_, kHeight_,
+                handle,
+                color
+            );
+        }
     }
 
+    // 弱点（ピンク円）の描画（第二形態の頭踏み時はボスの胴体付近に小さいサイズで表示）
     if (IsWeakPointActive()) {
         int wpX = static_cast<int>(GetWeakPointX());
         int wpY = static_cast<int>(GetWeakPointY());
-        int wpR = static_cast<int>(kWeakPointRadius_);
-        Novice::DrawEllipse(wpX, wpY, wpR + 4, wpR + 4, 0.0f, 0xFF88CC88, kFillModeSolid);
+        int wpR = static_cast<int>(GetWeakPointRadius());
+        int outerOffset = (phase_ == 2) ? 2 : 4;
+        Novice::DrawEllipse(wpX, wpY, wpR + outerOffset, wpR + outerOffset, 0.0f, 0xFF88CC88, kFillModeSolid);
         Novice::DrawEllipse(wpX, wpY, wpR, wpR, 0.0f, 0xFF3399FF, kFillModeSolid);
     }
 }
 
 void Boss::OnHitBullet() {
-    if (isDead_) {
+    if (isDead_ || isTransforming_) {
         return;
     }
 
@@ -573,23 +1034,43 @@ void Boss::OnHitBullet() {
         hp_ -= 20;
         if (hp_ <= 0) {
             hp_ = 0;
-            isDead_ = true;
             StopStepSe();
-            deadFrame_ = 0;
-            deadTimer_ = 0;
             isAttacking_ = false;
+            isStomped_ = false;
             isSlashActive_ = false;
             weakPointTimer_ = 0;
+
+            if (phase_ == 1) {
+                isTransforming_ = true;
+                deadFrame_ = 0;
+                deadTimer_ = 0;
+            }
+            else {
+                // 第二形態：BGMを止めて即座に撃破完了
+                StopPhase2Bgm();
+                isDead_ = true;
+                isDeadFinished_ = true;
+            }
         }
     }
 }
 
 float Boss::GetWeakPointX() const {
+    if (phase_ == 2) {
+        // ボスの胴体に触れるX位置
+        float ratioX = isLeft_ ? 0.40f : 0.60f;
+        return x_ + kWidth_ * ratioX;
+    }
     float ratioX = isLeft_ ? 0.42f : 0.58f;
     return x_ + kWidth_ * ratioX;
 }
 
 float Boss::GetWeakPointY() const {
+    if (phase_ == 2) {
+        // もっと下の胴体付近に設置し、踏まれてしゃがむ動きにも追従
+        float crouchOffset = isStomped_ ? (stompFrame_ * 12.0f) : 0.0f;
+        return y_ + kHeight_ * 0.52f + crouchOffset;
+    }
     return y_ + kHeight_ * 0.22f;
 }
 
@@ -597,7 +1078,8 @@ bool Boss::IsWeakPointHit(float worldX, float worldY) const {
     if (!IsWeakPointActive()) {
         return false;
     }
+    float r = GetWeakPointRadius();
     float dx = worldX - GetWeakPointX();
     float dy = worldY - GetWeakPointY();
-    return (dx * dx + dy * dy) <= (kWeakPointRadius_ * kWeakPointRadius_);
+    return (dx * dx + dy * dy) <= (r * r);
 }

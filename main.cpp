@@ -106,6 +106,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
                 if (boss.IsDeadFinished()) {
+                    boss.StopAllAudio();
                     SwitchBgm(clearBgmHandle, false, 0.6f);
                     scene = CLEAR;
                 }
@@ -114,9 +115,14 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 player.Update(keys, preKeys, boss, kWindowWidth);
                 boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
-                if (player.GetHp() <= 0) {
-                    boss.StopStepSe();
+                // 変身中または第二形態になったら第一形態のBGMを止める（第二形態BGMはBoss内で自動再生）
+                if ((boss.IsTransforming() || boss.IsPhase2()) && currentBgmPlayHandle != -1) {
                     SwitchBgm(-1, false, 0.0f);
+                }
+
+                if (player.GetHp() <= 0) {
+                    SwitchBgm(-1, false, 0.0f);
+                    boss.OnPlayerDead(); // 第二形態BGM・足音を止めて gameOver.mp3 を再生
                     scene = GAMEOVER;
                 }
             }
@@ -124,6 +130,7 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
 
         case CLEAR:
             if (keys[DIK_T] && !preKeys[DIK_T]) {
+                boss.StopAllAudio();
                 scene = TITLE;
                 SwitchBgm(titleBgmHandle, true, 0.5f);
             }
@@ -132,11 +139,12 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
         case GAMEOVER:
             if (keys[DIK_R] && !preKeys[DIK_R]) {
                 player.Initialize();
-                boss.Initialize(player.GetY(), player.GetHeight());
+                boss.Initialize(player.GetY(), player.GetHeight()); // gameOver.mp3 もここで自動停止
                 scene = BATTLE;
                 SwitchBgm(battleBgmHandle, true, 0.5f);
             }
             if (keys[DIK_T] && !preKeys[DIK_T]) {
+                boss.StopAllAudio(); // gameOver.mp3 を停止
                 scene = TITLE;
                 SwitchBgm(titleBgmHandle, true, 0.5f);
             }

@@ -450,6 +450,12 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
         velocityX_ *= 0.99f;
     }
 
+    // ボスの頭を踏んだ瞬間にちょっと上へ跳ねる
+    if (boss.ConsumeStompBounce()) {
+        velocityY_ = -14.0f;
+        isGrounded_ = false;
+    }
+
     // 重力と座標更新
     float prevX = x_;
     velocityY_ += kGravity_;
