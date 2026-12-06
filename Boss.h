@@ -33,7 +33,12 @@ public:
     bool IsBodyPointHit(float worldX, float worldY) const;
 
     // 弱点（ピンク円）の判定・座標取得
-    bool IsWeakPointActive() const { return weakPointTimer_ > 0 && !isDead_ && !isTransforming_; }
+    // ※頭踏み中は2コマ目（stompFrame_ >= 1：踏ん張り姿勢）になってから弱点を出す
+    bool IsWeakPointActive() const {
+        if (weakPointTimer_ <= 0 || isDead_ || isTransforming_) return false;
+        if (isStomped_ && stompFrame_ < 1) return false;
+        return true;
+    }
     float GetWeakPointX() const;
     float GetWeakPointY() const;
     float GetWeakPointRadius() const { return (phase_ == 2) ? kSmallWeakPointRadius_ : kWeakPointRadius_; }
@@ -118,14 +123,14 @@ private:
 
     // 弱点（ピンク円）設定
     const int kWeakPointDuration_ = 60;          // 第一形態の弱点表示時間（1秒）
-    const int kStompWeakPointDuration_ = 90;     // 第二形態・頭踏み時の弱点表示時間（1.5秒）
+    const int kStompWeakPointDuration_ = 80;     // 第二形態・2コマ目での弱点表示時間（合計90F = 1.5秒スタン）
     const float kWeakPointRadius_ = 22.0f;       // 第一形態の弱点半径
-    const float kSmallWeakPointRadius_ = 13.0f;  // 第二形態の小さい弱点半径
+    const float kSmallWeakPointRadius_ = 9.0f;   // 第二形態の小さい弱点半径
 
-    // 第二形態・頭踏みアニメーション（BossLeftStanp .png / BossRightStanp .png: 4コマ）
-    const int kStompFrameCount_ = 4;
-    const int kStompFrameTime_ = 15;   // 1コマあたりのフレーム数（合計60フレーム + 最後の姿勢維持）
-    const int kStompHoldTime_ = 30;    // しゃがみ切った姿勢を維持するフレーム数
+    // 第二形態・頭踏みアニメーション（BossLeftStanp   _2.png / BossRightStanp   _2.png: 2コマ）
+    const int kStompFrameCount_ = 2;
+    const int kStompFrameTime_ = 10;   // 1コマ目（××よろけ）のフレーム数（半減）
+    const int kStompHoldTime_ = 80;    // 2コマ目（踏ん張り・弱点露出）のフレーム数（合計90F = 1.5秒）
     const int kStompCooldown_ = 45;    // 連続踏み防止クールタイム
 
     // 第一形態・近接攻撃のダメージ矩形（右向き基準・斬撃が振るわれる範囲）

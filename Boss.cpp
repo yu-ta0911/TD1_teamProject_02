@@ -185,17 +185,46 @@ void Boss::Initialize(float playerY, int playerHeight) {
         secondLeftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackLeft.png");
         secondRightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackRight.png");
 
-        // 頭踏みアニメーション（半角スペースあり・なし両対応）
-        leftStompTextureHandle_ = LoadTextureWithFallback(
+        // 頭踏みアニメーション（_2付き・スペースあり・なし全対応）
+        const char* leftStompCandidates[] = {
+            "./Resources/images/BossLeftStanp   _2.png",
+            "./Resources/images/BossLeftStanp_2.png",
+            "./Resources/images/BossLeftStanp   .png",
             "./Resources/images/BossLeftStanp .png",
-            "./Resources/images/BossLeftStanp.png",
-            leftStompFrameW_, leftStompFrameH_, kStompFrameCount_
-        );
-        rightStompTextureHandle_ = LoadTextureWithFallback(
+            "./Resources/images/BossLeftStanp.png"
+        };
+        for (const char* path : leftStompCandidates) {
+            int texW = 0, texH = 0;
+            if (GetPngDimensions(path, texW, texH)) {
+                leftStompFrameW_ = texW / kStompFrameCount_;
+                leftStompFrameH_ = texH;
+                leftStompTextureHandle_ = Novice::LoadTexture(path);
+                break;
+            }
+        }
+        if (leftStompTextureHandle_ == 0) {
+            leftStompTextureHandle_ = Novice::LoadTexture("./Resources/images/BossLeftStanp   _2.png");
+        }
+
+        const char* rightStompCandidates[] = {
+            "./Resources/images/BossRightStanp   _2.png",
+            "./Resources/images/BossRightStanp_2.png",
+            "./Resources/images/BossRightStanp   .png",
             "./Resources/images/BossRightStanp .png",
-            "./Resources/images/BossRightStanp.png",
-            rightStompFrameW_, rightStompFrameH_, kStompFrameCount_
-        );
+            "./Resources/images/BossRightStanp.png"
+        };
+        for (const char* path : rightStompCandidates) {
+            int texW = 0, texH = 0;
+            if (GetPngDimensions(path, texW, texH)) {
+                rightStompFrameW_ = texW / kStompFrameCount_;
+                rightStompFrameH_ = texH;
+                rightStompTextureHandle_ = Novice::LoadTexture(path);
+                break;
+            }
+        }
+        if (rightStompTextureHandle_ == 0) {
+            rightStompTextureHandle_ = Novice::LoadTexture("./Resources/images/BossRightStanp   _2.png");
+        }
 
         leftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossattackLeft.png");
         rightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossattackRight.png");
@@ -208,7 +237,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
         attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
-        secondAttackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSecondAttack.mp3");
+        secondAttackSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossAttack.mp3");
         slashSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
         phase2BgmHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossBattle.mp3");
         gameOverBgmHandle_ = Novice::LoadAudio("./Resources/sounds/gameOver.mp3");
@@ -512,7 +541,7 @@ void Boss::Update(
         slashBurstCooldown_--;
     }
 
-    // 第二形態：頭を踏まれた後のアニメーション・硬直処理
+    // 第二形態：頭を踏まれた後のアニメーション・硬直処理（合計3秒 = 180F）
     if (isStomped_) {
         StopStepSe();
         if (stompFrame_ < kStompFrameCount_ - 1) {
@@ -523,7 +552,7 @@ void Boss::Update(
             }
         }
         else {
-            // しゃがみ切った4コマ目を一定時間維持
+            // 踏ん張り構え（2コマ目）を一定時間維持
             stompHoldTimer_++;
             if (stompHoldTimer_ >= kStompHoldTime_) {
                 isStomped_ = false;
@@ -565,8 +594,8 @@ void Boss::Update(
             attackTimer_ = 0;
             lungeVx_ = 0.0f;
 
-            // ボス本体の胴体付近に触れた状態で小さいピンク弱点を出現させる
-            weakPointTimer_ = kStompWeakPointDuration_;
+            // 1コマ目のよろけ時間(20F) + 2コマ目の弱点表示時間(160F) = 合計180F（3秒）
+            weakPointTimer_ = kStompFrameTime_ + kStompWeakPointDuration_;
 
             if (damageSeHandle_ != -1) {
                 if (damagePlayHandle_ != -1 && Novice::IsPlayingAudio(damagePlayHandle_)) {
@@ -900,7 +929,7 @@ void Boss::Draw() {
 
     // 第二形態（phase_ == 2）の描画
     if (phase_ == 2) {
-        // 頭を踏まれたアニメーション（BossLeftStanp .png / BossRightStanp .png）
+        // 頭を踏まれたアニメーション（BossLeftStanp   _2.png / BossRightStanp   _2.png）
         if (isStomped_) {
             int handle = isLeft_ ? leftStompTextureHandle_ : rightStompTextureHandle_;
             int frameW = isLeft_ ? leftStompFrameW_ : rightStompFrameW_;
@@ -1009,7 +1038,7 @@ void Boss::Draw() {
         }
     }
 
-    // 弱点（ピンク円）の描画（第二形態の頭踏み時はボスの胴体付近に小さいサイズで表示）
+    // 弱点（ピンク円）の描画（第二形態の頭踏み時は左の赤い爪の位置に小さいサイズで表示）
     if (IsWeakPointActive()) {
         int wpX = static_cast<int>(GetWeakPointX());
         int wpY = static_cast<int>(GetWeakPointY());
@@ -1059,8 +1088,14 @@ void Boss::OnHitBullet() {
 }
 
 float Boss::GetWeakPointX() const {
+    if (isStomped_) {
+        int frameW = isLeft_ ? leftStompFrameW_ : rightStompFrameW_;
+        float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+        // 2コマ目の赤い爪のX位置（右向き画像は48%、左向き画像は52%付近）
+        float ratioX = isLeft_ ? 0.48f : 0.52f;
+        return drawX + frameW * ratioX;
+    }
     if (phase_ == 2) {
-        // ボスの胴体に触れるX位置
         float ratioX = isLeft_ ? 0.40f : 0.60f;
         return x_ + kWidth_ * ratioX;
     }
@@ -1069,10 +1104,14 @@ float Boss::GetWeakPointX() const {
 }
 
 float Boss::GetWeakPointY() const {
+    if (isStomped_) {
+        int frameH = isLeft_ ? leftStompFrameH_ : rightStompFrameH_;
+        float drawY = y_ + kHeight_ - frameH;
+        // 2コマ目の赤い爪のY位置（上端から64%付近）
+        return drawY + frameH * 0.64f;
+    }
     if (phase_ == 2) {
-        // もっと下の胴体付近に設置し、踏まれてしゃがむ動きにも追従
-        float crouchOffset = isStomped_ ? (stompFrame_ * 12.0f) : 0.0f;
-        return y_ + kHeight_ * 0.52f + crouchOffset;
+        return y_ + kHeight_ * 0.52f;
     }
     return y_ + kHeight_ * 0.22f;
 }
