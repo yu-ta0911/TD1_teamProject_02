@@ -110,6 +110,8 @@ Boss::Boss() {
     damagePlayHandle_ = -1;
     attackSeHandle_ = -1;
     attackPlayHandle_ = -1;
+    secondAttackSeHandle_ = -1;
+    secondAttackPlayHandle_ = -1;
     slashSeHandle_ = -1;
     slashPlayHandle_ = -1;
     phase2BgmHandle_ = -1;
@@ -206,6 +208,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
         attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
+        secondAttackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSecondAttack.mp3");
         slashSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
         phase2BgmHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossBattle.mp3");
         gameOverBgmHandle_ = Novice::LoadAudio("./Resources/sounds/gameOver.mp3");
@@ -618,7 +621,7 @@ void Boss::Update(
                 attackTimer_ = 0;
                 attackFrame_++;
 
-                // 4コマ目に入った瞬間に、今のプレイヤーのX座標まで到達する速度を計算
+                // 4コマ目に入った瞬間に、今のプレイヤーのX座標まで到達する速度を計算＆攻撃SE再生
                 if (attackFrame_ == kSecondAttackHitFrame_) {
                     if (diffX < -5.0f) isLeft_ = true;
                     else if (diffX > 5.0f) isLeft_ = false;
@@ -631,11 +634,11 @@ void Boss::Update(
                     if (lungeVx_ > kSecondAttackMaxSpeed_) lungeVx_ = kSecondAttackMaxSpeed_;
                     if (lungeVx_ < -kSecondAttackMaxSpeed_) lungeVx_ = -kSecondAttackMaxSpeed_;
 
-                    if (attackSeHandle_ != -1) {
-                        if (attackPlayHandle_ != -1 && Novice::IsPlayingAudio(attackPlayHandle_)) {
-                            Novice::StopAudio(attackPlayHandle_);
+                    if (secondAttackSeHandle_ != -1) {
+                        if (secondAttackPlayHandle_ != -1 && Novice::IsPlayingAudio(secondAttackPlayHandle_)) {
+                            Novice::StopAudio(secondAttackPlayHandle_);
                         }
-                        attackPlayHandle_ = Novice::PlayAudio(attackSeHandle_, false, 0.85f);
+                        secondAttackPlayHandle_ = Novice::PlayAudio(secondAttackSeHandle_, false, 0.85f);
                     }
                 }
 

@@ -233,6 +233,8 @@ private:
     int damagePlayHandle_ = -1;
     int attackSeHandle_ = -1;
     int attackPlayHandle_ = -1;
+    int secondAttackSeHandle_ = -1;
+    int secondAttackPlayHandle_ = -1;
     int slashSeHandle_ = -1;
     int slashPlayHandle_ = -1;
     int phase2BgmHandle_ = -1;
