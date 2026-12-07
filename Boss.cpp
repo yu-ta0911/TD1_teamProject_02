@@ -120,6 +120,7 @@ Boss::Boss() {
     gameOverBgmPlayHandle_ = -1;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
+    orbTakenInWeakPoint_ = false;
     meleeCooldown_ = 0;
     slashCount_ = 0;
     slashBurstCooldown_ = 0;
@@ -305,6 +306,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
     isSlashActive_ = false;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
+    orbTakenInWeakPoint_ = false;
 }
 
 float Boss::GetAttackHitLeft() const {
@@ -541,7 +543,7 @@ void Boss::Update(
         slashBurstCooldown_--;
     }
 
-    // 第二形態：頭を踏まれた後のアニメーション・硬直処理（合計3秒 = 180F）
+    // 第二形態：頭を踏まれた後のアニメーション・硬直処理
     if (isStomped_) {
         StopStepSe();
         if (stompFrame_ < kStompFrameCount_ - 1) {
@@ -566,8 +568,9 @@ void Boss::Update(
         return;
     }
 
-    // 第二形態：プレイヤーが上からボスの頭を踏んだかの判定
-    if (phase_ == 2 && !playerHooked && stompCooldown_ <= 0) {
+    // 第二形態：突進しているときだけ、プレイヤーが上からボスの頭を踏んだかの判定
+    bool isLunging = isAttacking_ && (attackPattern_ == 3) && (attackFrame_ == kSecondAttackHitFrame_);
+    if (phase_ == 2 && isLunging && !playerHooked && stompCooldown_ <= 0) {
         float headTop = y_;
         float headBottom = y_ + kHeight_ * 0.42f;
         float headLeft = x_ + kWidth_ * 0.20f;
@@ -594,8 +597,9 @@ void Boss::Update(
             attackTimer_ = 0;
             lungeVx_ = 0.0f;
 
-            // 1コマ目のよろけ時間(20F) + 2コマ目の弱点表示時間(160F) = 合計180F（3秒）
+            // 1コマ目のよろけ時間 + 2コマ目の弱点表示時間（この弱点露出で回収できるオーブは1個まで）
             weakPointTimer_ = kStompFrameTime_ + kStompWeakPointDuration_;
+            orbTakenInWeakPoint_ = false;
 
             if (damageSeHandle_ != -1) {
                 if (damagePlayHandle_ != -1 && Novice::IsPlayingAudio(damagePlayHandle_)) {
@@ -920,21 +924,18 @@ void Boss::Draw() {
             cornerX[0], cornerY[0], cornerX[1], cornerY[1],
             cornerX[2], cornerY[2], cornerX[3], cornerY[3],
             0, 0, kSlashSize_, kSlashSize_,
-            slashHandle,
-            0xFFFFFFFF
+            slashHandle, 0xFFFFFFFF
         );
     }
 
-    unsigned int color = (hitTimer_ > 0) ? 0xFF4444FF : 0xFFFFFFFF;
+    unsigned int color = (hitTimer_ > 0) ? 0xFF6666FF : 0xFFFFFFFF;
 
     // 第二形態（phase_ == 2）の描画
     if (phase_ == 2) {
-        // 頭を踏まれたアニメーション（BossLeftStanp   _2.png / BossRightStanp   _2.png）
         if (isStomped_) {
             int handle = isLeft_ ? leftStompTextureHandle_ : rightStompTextureHandle_;
             int frameW = isLeft_ ? leftStompFrameW_ : rightStompFrameW_;
             int frameH = isLeft_ ? leftStompFrameH_ : rightStompFrameH_;
-
             int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
             int drawY = static_cast<int>(y_ + kHeight_ - frameH);
 
@@ -953,7 +954,6 @@ void Boss::Draw() {
             int handle = isLeft_ ? secondLeftAttackTextureHandle_ : secondRightAttackTextureHandle_;
             int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
             int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
-
             int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
             int drawY = static_cast<int>(y_ + kHeight_ - frameH);
 
@@ -972,7 +972,6 @@ void Boss::Draw() {
             int handle = isLeft_ ? secondLeftTextureHandle_ : secondRightTextureHandle_;
             int frameW = isLeft_ ? secondLeftFrameW_ : secondRightFrameW_;
             int frameH = isLeft_ ? secondLeftFrameH_ : secondRightFrameH_;
-
             int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
             int drawY = static_cast<int>(y_ + kHeight_ - frameH);
 

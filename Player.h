@@ -49,6 +49,8 @@ private:
     int textureHandle_ = 0;
     int catchTextureHandle_ = 0;
     int bulletTextureHandle_ = 0;
+    int bulletSecondTextureHandle_ = 0;
+    bool isBossPhase2_ = false;
 
     int wireAttachSeHandle_ = 0;
     int wireDetachSeHandle_ = 0;

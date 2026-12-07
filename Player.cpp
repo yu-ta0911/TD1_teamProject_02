@@ -76,6 +76,7 @@ void Player::Initialize() {
     textureHandle_ = Novice::LoadTexture("./Resources/images/playermove.png");
     catchTextureHandle_ = Novice::LoadTexture("./Resources/images/playerCatch.png");
     bulletTextureHandle_ = Novice::LoadTexture("./Resources/images/bullet.png");
+    bulletSecondTextureHandle_ = Novice::LoadTexture("./Resources/images/BulletSecond.png");
     wireAttachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wire.mp3");
     wireDetachSeHandle_ = Novice::LoadAudio("./Resources/sounds/wireCut.mp3");
     footMarkSeHandle_ = Novice::LoadAudio("./Resources/sounds/playerFootMark.mp3");
@@ -99,8 +100,10 @@ void Player::Initialize() {
     hoveredHookIndex_ = -1;
     hookTarget_ = 0;
     orbStock_ = 0;
+    isBossPhase2_ = false;
     for (int i = 0; i < kMaxBullets_; i++) {
         bullets_[i].Initialize();
+        bullets_[i].SetTexture(bulletTextureHandle_);
     }
 }
 
@@ -117,6 +120,7 @@ void Player::GetWireOrigin(float& outX, float& outY) const {
 void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWidth) {
     (void)preKeys;
     bool isMoving = false;
+    isBossPhase2_ = false;
 
     if (isGrounded_) {
         if (keys[DIK_A]) {
@@ -267,6 +271,7 @@ void Player::UpdateTutorial(const char* keys, const char* preKeys, int windowWid
 void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windowWidth) {
     bool isMoving = false;
     PlayerAlphaData& pData = GetPlayerAlphaData(kWidth_, kHeight_);
+    isBossPhase2_ = boss.IsPhase2();
 
     if (invincibleTimer_ > 0) {
         invincibleTimer_--;
@@ -310,6 +315,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             if (!bullets_[i].IsActive()) {
                 float startX = isLeft_ ? (x_ - bullets_[i].GetWidth()) : (x_ + kWidth_);
                 float startY = y_ + kHeight_ * 0.5f - bullets_[i].GetHeight() * 0.5f;
+                bullets_[i].SetTexture(isBossPhase2_ ? bulletSecondTextureHandle_ : bulletTextureHandle_);
                 bullets_[i].Shoot(startX, startY, !isLeft_);
                 orbStock_--;
                 if (bulletSeHandle_ != -1) {
@@ -434,6 +440,7 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
             if (orbStock_ < kMaxOrbStock_) {
                 orbStock_++;
             }
+            boss.OnOrbCollected();
             hookTarget_ = 0;
             Novice::PlayAudio(wireDetachSeHandle_, false, 0.5f);
         }
@@ -575,8 +582,6 @@ void Player::Update(const char* keys, const char* preKeys, Boss& boss, int windo
 }
 
 void Player::Draw() {
-
-
     for (int i = 0; i < kNumHookPoints_; i++) {
         unsigned int hookColor = (hoveredHookIndex_ == i) ? 0xFFFF00FF : 0x00FFFFFF;
         int radius = (hoveredHookIndex_ == i) ? 6 : 4;
@@ -595,11 +600,12 @@ void Player::Draw() {
     }
     else if (hookTarget_ == 2) {
         Novice::DrawLine(static_cast<int>(wireStartX), static_cast<int>(wireStartY), static_cast<int>(orbX_), static_cast<int>(orbY_), 0xFFFFFFFF);
-        // ボスから引き寄せ中の弾をbullet.pngで描画
+        // ボスから引き寄せ中の弾を描画（第二形態時はBulletSecond.png）
+        int orbTex = isBossPhase2_ ? bulletSecondTextureHandle_ : bulletTextureHandle_;
         Novice::DrawSprite(
             static_cast<int>(orbX_ - 16.0f),
             static_cast<int>(orbY_ - 16.0f),
-            bulletTextureHandle_,
+            orbTex,
             1.0f, 1.0f, 0.0f, 0xFFFFFFFF
         );
     }

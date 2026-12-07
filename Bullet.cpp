@@ -1,13 +1,13 @@
 #include "Bullet.h"
 
 void Bullet::Initialize() {
-    // 画像のパスはプロジェクトのフォルダ構成に合わせて変更してください
-    textureHandle_ = Novice::LoadTexture("./Resources/images/bullet.png");
+    if (textureHandle_ == 0) {
+        textureHandle_ = Novice::LoadTexture("./Resources/images/bullet.png");
+    }
     isActive_ = false;
 }
 
 void Bullet::Shoot(float startX, float startY, bool isFacingRight) {
-    // すでに発射中なら撃てない（単発仕様の場合）
     if (isActive_) {
         return;
     }
@@ -23,7 +23,6 @@ void Bullet::Update(int windowWidth) {
         return;
     }
 
-    // 向きに応じて移動
     if (isFacingRight_) {
         x_ += speed_;
     }
@@ -31,7 +30,6 @@ void Bullet::Update(int windowWidth) {
         x_ -= speed_;
     }
 
-    // 画面外に出たら消す
     if (x_ > windowWidth || x_ < -width_) {
         isActive_ = false;
     }
@@ -46,7 +44,6 @@ void Bullet::Draw() {
         Novice::DrawSprite((int)x_, (int)y_, textureHandle_, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
     }
     else {
-        // 左向きの場合は画像を左右反転させて描画（座標をwidth分ずらす）
         Novice::DrawSprite((int)(x_ + width_), (int)y_, textureHandle_, -1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
     }
 }

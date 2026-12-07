@@ -34,10 +34,17 @@ public:
 
     // 弱点（ピンク円）の判定・座標取得
     // ※頭踏み中は2コマ目（stompFrame_ >= 1：踏ん張り姿勢）になってから弱点を出す
+    // ※第二形態では1回の弱点露出につきオーブ回収は1個まで
     bool IsWeakPointActive() const {
         if (weakPointTimer_ <= 0 || isDead_ || isTransforming_) return false;
         if (isStomped_ && stompFrame_ < 1) return false;
+        if (phase_ == 2 && orbTakenInWeakPoint_) return false;
         return true;
+    }
+    void OnOrbCollected() {
+        if (phase_ == 2) {
+            orbTakenInWeakPoint_ = true;
+        }
     }
     float GetWeakPointX() const;
     float GetWeakPointY() const;
@@ -157,12 +164,12 @@ private:
 
     // 第二形態・地上突進攻撃（BossSecondAttackLeft/Right.png: 4コマ）
     const int kSecondAttackFrameCount_ = 4;
-    const int kSecondAttackFrameTime_ = 11;     // 1〜3コマ目の溜め時間（各11フレーム）
-    const int kSecondAttackLungeFrameTime_ = 18; // 4コマ目（突進到達までの時間）
-    const int kSecondAttackHitFrame_ = 3;       // 4コマ目（index 3）に突進＆当たり判定発生
-    const float kSecondAttackRange_ = 1600.0f;  // 突進を開始する距離
-    const float kSecondAttackMaxSpeed_ = 45.0f; // 1フレームあたりの最大突進速度上限
-    const int kSecondAttackCooldown_ = 180;     // 攻撃後のクールタイム（3秒 = 60fps × 3）
+    const int kSecondAttackFrameTime_ = 11;      // 1〜3コマ目の溜め時間（各11フレーム）
+    const int kSecondAttackLungeFrameTime_ = 32; // 4コマ目（突進到達までの時間：ゆっくりに調整）
+    const int kSecondAttackHitFrame_ = 3;        // 4コマ目（index 3）に突進＆当たり判定発生
+    const float kSecondAttackRange_ = 1600.0f;   // 突進を開始する距離
+    const float kSecondAttackMaxSpeed_ = 22.0f;  // 1フレームあたりの最大突進速度上限
+    const int kSecondAttackCooldown_ = 180;      // 攻撃後のクールタイム（3秒 = 60fps × 3）
 
     // 死亡・形態移行アニメーション（BossDead.png: 6210x471 = 9コマ、1コマ690x471）
     const int kDeadFrameWidth_ = 690;
@@ -260,6 +267,7 @@ private:
 
     // 弱点タイマー
     int weakPointTimer_ = 0;
+    bool orbTakenInWeakPoint_ = false;
 
     int attackPattern_ = 0;
     bool isSlashActive_ = false;

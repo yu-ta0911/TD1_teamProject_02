@@ -8,6 +8,8 @@ public:
     void Update(int windowWidth);
     void Draw();
 
+    void SetTexture(int textureHandle) { textureHandle_ = textureHandle; }
+
     bool IsActive() const { return isActive_; }
     void Deactivate() { isActive_ = false; }
 
