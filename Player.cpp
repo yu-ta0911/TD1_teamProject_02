@@ -671,13 +671,14 @@ void Player::Draw() {
         float startX = -((orbStock_ - 1) * spacing) / 2.0f;
         float stackY = y_ - 15.0f;
         float centerX = x_ + kWidth_ * 0.5f;
+        int stockTex = isBossPhase2_ ? bulletSecondTextureHandle_ : bulletTextureHandle_;
 
         for (int i = 0; i < orbStock_; i++) {
             float stackX = centerX + startX + i * spacing;
             Novice::DrawSprite(
                 static_cast<int>(stackX - 10.0f),
                 static_cast<int>(stackY - 10.0f),
-                bulletTextureHandle_,
+                stockTex,
                 0.625f, 0.625f, 0.0f, 0xFFFFFFFF
             );
         }

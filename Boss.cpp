@@ -91,6 +91,12 @@ Boss::Boss() {
     secondLeftAttackFrameH_ = kHeight_;
     secondRightAttackFrameW_ = 380;
     secondRightAttackFrameH_ = kHeight_;
+    secondLeftSlashTextureHandle_ = 0;
+    secondRightSlashTextureHandle_ = 0;
+    secondLeftSlashFrameW_ = 380;
+    secondLeftSlashFrameH_ = kHeight_;
+    secondRightSlashFrameW_ = 380;
+    secondRightSlashFrameH_ = kHeight_;
     leftStompTextureHandle_ = 0;
     rightStompTextureHandle_ = 0;
     leftStompFrameW_ = kWidth_;
@@ -126,6 +132,7 @@ Boss::Boss() {
     slashBurstCooldown_ = 0;
     phase_ = 1;
     isTransforming_ = false;
+    phase2NextIsSlash_ = false;
     isStomped_ = false;
     stompFrame_ = 0;
     stompTimer_ = 0;
@@ -183,8 +190,14 @@ void Boss::Initialize(float playerY, int playerHeight) {
         rightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossMoveRight.png");
         secondLeftTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondMoveLeft.png");
         secondRightTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondMoveRight.png");
-        secondLeftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackLeft.png");
-        secondRightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackRight.png");
+
+        // 第二形態突進シート（画像のキャラ向きと末尾スペースに合わせて読み込み）
+        secondLeftAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackRight.png");
+        secondRightAttackTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondAttackLeft .png");
+
+        // 第二形態斬撃シート（画像のキャラ向きに合わせて読み込み）
+        secondLeftSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondSlashRight.png");
+        secondRightSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondSlashLeft.png");
 
         // 頭踏みアニメーション（_2付き・スペースあり・なし全対応）
         const char* leftStompCandidates[] = {
@@ -252,13 +265,21 @@ void Boss::Initialize(float playerY, int playerHeight) {
             secondRightFrameW_ = texW / kWalkFrameCount_;
             secondRightFrameH_ = texH;
         }
-        if (GetPngDimensions("./Resources/images/BossSecondAttackLeft.png", texW, texH)) {
+        if (GetPngDimensions("./Resources/images/BossSecondAttackRight.png", texW, texH)) {
             secondLeftAttackFrameW_ = texW / kSecondAttackFrameCount_;
             secondLeftAttackFrameH_ = texH;
         }
-        if (GetPngDimensions("./Resources/images/BossSecondAttackRight.png", texW, texH)) {
+        if (GetPngDimensions("./Resources/images/BossSecondAttackLeft .png", texW, texH)) {
             secondRightAttackFrameW_ = texW / kSecondAttackFrameCount_;
             secondRightAttackFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondSlashRight.png", texW, texH)) {
+            secondLeftSlashFrameW_ = texW / kSecondSlashFrameCount_;
+            secondLeftSlashFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondSlashLeft.png", texW, texH)) {
+            secondRightSlashFrameW_ = texW / kSecondSlashFrameCount_;
+            secondRightSlashFrameH_ = texH;
         }
 
         BuildFallbackSilhouette(leftMoveAlpha_, leftMoveSheetW_, leftMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
@@ -270,6 +291,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
     // 第一形態から開始
     phase_ = 1;
     isTransforming_ = false;
+    phase2NextIsSlash_ = false;
     hp_ = kMaxHp_;
     isDead_ = false;
     isDeadFinished_ = false;
@@ -315,6 +337,11 @@ float Boss::GetAttackHitLeft() const {
         float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
         return isLeft_ ? drawX : (drawX + frameW * 0.45f);
     }
+    if (attackPattern_ == 4) {
+        int frameW = isLeft_ ? secondLeftSlashFrameW_ : secondRightSlashFrameW_;
+        float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+        return isLeft_ ? drawX : (drawX + frameW * 0.65f);
+    }
     return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitRight_ : kAttackHitLeft_);
 }
 
@@ -323,6 +350,11 @@ float Boss::GetAttackHitRight() const {
         int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
         float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
         return isLeft_ ? (drawX + frameW * 0.55f) : (drawX + frameW);
+    }
+    if (attackPattern_ == 4) {
+        int frameW = isLeft_ ? secondLeftSlashFrameW_ : secondRightSlashFrameW_;
+        float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+        return isLeft_ ? (drawX + frameW * 0.35f) : (drawX + frameW);
     }
     return attackDrawX_ + (isLeft_ ? kAttackFrameWidth_ - kAttackHitLeft_ : kAttackHitRight_);
 }
@@ -333,6 +365,11 @@ float Boss::GetAttackHitTop() const {
         float drawY = y_ + kHeight_ - frameH;
         return drawY + frameH * 0.15f;
     }
+    if (attackPattern_ == 4) {
+        int frameH = isLeft_ ? secondLeftSlashFrameH_ : secondRightSlashFrameH_;
+        float drawY = y_ + kHeight_ - frameH;
+        return drawY + frameH * 0.05f;
+    }
     return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitTop_;
 }
 
@@ -341,6 +378,11 @@ float Boss::GetAttackHitBottom() const {
         int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
         float drawY = y_ + kHeight_ - frameH;
         return drawY + frameH * 0.90f;
+    }
+    if (attackPattern_ == 4) {
+        int frameH = isLeft_ ? secondLeftSlashFrameH_ : secondRightSlashFrameH_;
+        float drawY = y_ + kHeight_ - frameH;
+        return drawY + frameH * 0.95f;
     }
     return y_ + kHeight_ - kAttackFrameHeight_ + kAttackHitBottom_;
 }
@@ -518,6 +560,7 @@ void Boss::Update(
                 meleeCooldown_ = 0;
                 slashBurstCooldown_ = 0;
                 slashCount_ = 0;
+                phase2NextIsSlash_ = false;
             }
         }
         return;
@@ -562,6 +605,7 @@ void Boss::Update(
                 stompTimer_ = 0;
                 stompHoldTimer_ = 0;
                 stompCooldown_ = kStompCooldown_;
+                phase2NextIsSlash_ = false;
                 attackCooldown_ = 45;
             }
         }
@@ -628,6 +672,54 @@ void Boss::Update(
     if (isAttacking_) {
         StopStepSe();
 
+        // 第二形態：斬撃攻撃（attackPattern_ == 4 / 約1秒）
+        if (attackPattern_ == 4) {
+            // 1〜3コマ目の振りかぶり中はプレイヤーの方を向く
+            if (attackFrame_ < kSecondSlashHitFrame_) {
+                if (diffX < -5.0f) isLeft_ = true;
+                else if (diffX > 5.0f) isLeft_ = false;
+            }
+
+            attackTimer_++;
+            if (attackTimer_ >= kSecondSlashFrameTime_) {
+                attackTimer_ = 0;
+                attackFrame_++;
+
+                // 4コマ目に入った瞬間に斬撃SE再生＆斬撃波を発射
+                if (attackFrame_ == kSecondSlashHitFrame_) {
+                    int frameW = isLeft_ ? secondLeftSlashFrameW_ : secondRightSlashFrameW_;
+                    int frameH = isLeft_ ? secondLeftSlashFrameH_ : secondRightSlashFrameH_;
+                    float drawX = x_ + kWidth_ * 0.5f - frameW * 0.5f;
+                    float drawY = y_ + kHeight_ - frameH;
+
+                    slashX_ = drawX + (isLeft_ ? frameW * 0.15f : frameW * 0.85f);
+                    slashY_ = drawY + frameH * 0.50f;
+
+                    float toPlayerX = (playerX + playerWidth * 0.5f) - slashX_;
+                    float toPlayerY = (playerY + playerHeight * 0.5f) - slashY_;
+                    slashAngle_ = std::atan2(toPlayerY, toPlayerX);
+                    slashVx_ = std::cos(slashAngle_) * kSlashSpeed_;
+                    slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
+                    isSlashActive_ = true;
+
+                    if (slashSeHandle_ != -1) {
+                        if (slashPlayHandle_ != -1 && Novice::IsPlayingAudio(slashPlayHandle_)) {
+                            Novice::StopAudio(slashPlayHandle_);
+                        }
+                        slashPlayHandle_ = Novice::PlayAudio(slashSeHandle_, false, 0.85f);
+                    }
+                }
+
+                if (attackFrame_ >= kSecondSlashFrameCount_) {
+                    isAttacking_ = false;
+                    attackFrame_ = 0;
+                    phase2NextIsSlash_ = false;
+                    attackCooldown_ = kSecondSlashAfterCooldown_; // 5秒（300f）空けてから次の突進へ
+                }
+            }
+            return;
+        }
+
         // 第二形態：地上突進攻撃（attackPattern_ == 3）
         if (attackPattern_ == 3) {
             int frameTime = (attackFrame_ == kSecondAttackHitFrame_) ? kSecondAttackLungeFrameTime_ : kSecondAttackFrameTime_;
@@ -680,6 +772,7 @@ void Boss::Update(
                     attackFrame_ = 0;
                     lungeVx_ = 0.0f;
                     attackCooldown_ = kSecondAttackCooldown_;
+                    phase2NextIsSlash_ = true; // 突進クールタイムが終わったら斬撃攻撃へ
                 }
             }
             return;
@@ -761,8 +854,12 @@ void Boss::Update(
 
     int nextPattern = 0;
     if (phase_ == 2) {
-        // 第二形態：クールタイム後、プレイヤーが地面についている時だけ地上突進攻撃を開始
-        if (isPlayerOnGround && std::abs(diffX) <= kSecondAttackRange_) {
+        if (phase2NextIsSlash_) {
+            // 突進クールタイム完了後、斬撃アニメーション（約1秒）を発動
+            nextPattern = 4;
+        }
+        else if (isPlayerOnGround && std::abs(diffX) <= kSecondAttackRange_) {
+            // 5秒のクールタイム後、プレイヤーが地面についている時に突進攻撃を開始
             nextPattern = 3;
         }
     }
@@ -847,6 +944,7 @@ void Boss::Draw() {
         int preloadHandles[] = {
             secondLeftTextureHandle_, secondRightTextureHandle_,
             secondLeftAttackTextureHandle_, secondRightAttackTextureHandle_,
+            secondLeftSlashTextureHandle_, secondRightSlashTextureHandle_,
             leftStompTextureHandle_, rightStompTextureHandle_,
             leftAttackTextureHandle_, rightAttackTextureHandle_,
             leftSlashSheetHandle_, rightSlashSheetHandle_,
@@ -919,12 +1017,15 @@ void Boss::Draw() {
             cornerX[i] = static_cast<int>(slashX_ + offsetX[i] * cosR - offsetY[i] * sinR);
             cornerY[i] = static_cast<int>(slashY_ + offsetX[i] * sinR + offsetY[i] * cosR);
         }
-
         Novice::DrawQuad(
-            cornerX[0], cornerY[0], cornerX[1], cornerY[1],
-            cornerX[2], cornerY[2], cornerX[3], cornerY[3],
-            0, 0, kSlashSize_, kSlashSize_,
-            slashHandle, 0xFFFFFFFF
+            cornerX[0], cornerY[0],
+            cornerX[1], cornerY[1],
+            cornerX[2], cornerY[2],
+            cornerX[3], cornerY[3],
+            0, 0,
+            kSlashSize_, kSlashSize_,
+            slashHandle,
+            0xFFFFFFFF
         );
     }
 
@@ -954,6 +1055,24 @@ void Boss::Draw() {
             int handle = isLeft_ ? secondLeftAttackTextureHandle_ : secondRightAttackTextureHandle_;
             int frameW = isLeft_ ? secondLeftAttackFrameW_ : secondRightAttackFrameW_;
             int frameH = isLeft_ ? secondLeftAttackFrameH_ : secondRightAttackFrameH_;
+            int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
+            int drawY = static_cast<int>(y_ + kHeight_ - frameH);
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + frameW, drawY,
+                drawX, drawY + frameH,
+                drawX + frameW, drawY + frameH,
+                attackFrame_ * frameW, 0,
+                frameW, frameH,
+                handle,
+                color
+            );
+        }
+        else if (isAttacking_ && attackPattern_ == 4) {
+            int handle = isLeft_ ? secondLeftSlashTextureHandle_ : secondRightSlashTextureHandle_;
+            int frameW = isLeft_ ? secondLeftSlashFrameW_ : secondRightSlashFrameW_;
+            int frameH = isLeft_ ? secondLeftSlashFrameH_ : secondRightSlashFrameH_;
             int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
             int drawY = static_cast<int>(y_ + kHeight_ - frameH);
 

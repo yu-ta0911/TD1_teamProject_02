@@ -61,7 +61,7 @@ public:
         return false;
     }
 
-    // 攻撃の当たり判定（第一形態の近接攻撃 ＋ 第二形態の突進攻撃）
+    // 攻撃の当たり判定（第一形態の近接攻撃 ＋ 第二形態の突進・斬撃攻撃）
     bool IsMeleeAttackActive() const {
         if (isDead_ || isTransforming_ || isStomped_ || !isAttacking_) return false;
         if (attackPattern_ == 1) {
@@ -69,6 +69,9 @@ public:
         }
         if (attackPattern_ == 3) {
             return attackFrame_ == kSecondAttackHitFrame_;
+        }
+        if (attackPattern_ == 4) {
+            return attackFrame_ == kSecondSlashHitFrame_;
         }
         return false;
     }
@@ -171,6 +174,12 @@ private:
     const float kSecondAttackMaxSpeed_ = 22.0f;  // 1フレームあたりの最大突進速度上限
     const int kSecondAttackCooldown_ = 180;      // 攻撃後のクールタイム（3秒 = 60fps × 3）
 
+    // 第二形態・斬撃攻撃（BossSecondSlashLeft/Right.png: 4コマ、約1秒）
+    const int kSecondSlashFrameCount_ = 4;
+    const int kSecondSlashFrameTime_ = 15;       // 15f × 4コマ = 60f（約1秒）
+    const int kSecondSlashHitFrame_ = 3;         // 4コマ目（index 3）で斬撃判定＆斬撃波発生
+    const int kSecondSlashAfterCooldown_ = 300;  // 終了後5秒（300f）空けて突進へ
+
     // 死亡・形態移行アニメーション（BossDead.png: 6210x471 = 9コマ、1コマ690x471）
     const int kDeadFrameWidth_ = 690;
     const int kDeadFrameHeight_ = 471;
@@ -200,6 +209,7 @@ private:
     // 形態・死亡アニメーション用
     int phase_ = 1;
     bool isTransforming_ = false;
+    bool phase2NextIsSlash_ = false; // 突進クールタイム後に斬撃を出すフラグ
     bool isDead_ = false;
     bool isDeadFinished_ = false;
     int deadFrame_ = 0;
@@ -237,6 +247,14 @@ private:
     int secondLeftAttackFrameH_ = 288;
     int secondRightAttackFrameW_ = 380;
     int secondRightAttackFrameH_ = 288;
+
+    // 第二形態斬撃テクスチャ
+    int secondLeftSlashTextureHandle_ = 0;
+    int secondRightSlashTextureHandle_ = 0;
+    int secondLeftSlashFrameW_ = 380;
+    int secondLeftSlashFrameH_ = 288;
+    int secondRightSlashFrameW_ = 380;
+    int secondRightSlashFrameH_ = 288;
 
     // サウンド・BGMハンドル
     int stepSeHandle_ = -1;
