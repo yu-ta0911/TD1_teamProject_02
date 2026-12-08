@@ -115,6 +115,11 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
                 player.Update(keys, preKeys, boss, kWindowWidth);
                 boss.Update(player.GetX(), player.GetWidth(), player.GetY(), player.GetHeight(), player.IsHooked());
 
+                // 第二形態へ移行した瞬間に弾・所持弾数の持ち越しをリセット
+                if (boss.ConsumePhase2Transition()) {
+                    player.ClearBulletsAndAmmo();
+                }
+
                 // 変身中または第二形態になったら第一形態のBGMを止める（第二形態BGMはBoss内で自動再生）
                 if ((boss.IsTransforming() || boss.IsPhase2()) && currentBgmPlayHandle != -1) {
                     SwitchBgm(-1, false, 0.0f);

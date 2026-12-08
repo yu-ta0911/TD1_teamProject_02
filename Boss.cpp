@@ -133,6 +133,7 @@ Boss::Boss() {
     slashBurstCooldown_ = 0;
     phase_ = 1;
     isTransforming_ = false;
+    justEnteredPhase2_ = false;
     isDeathOverlay_ = false;
     deathOverlayCenterX_ = 0.0f;
     deathOverlayIsLeft_ = true;
@@ -308,6 +309,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
     // 第一形態から開始
     phase_ = 1;
     isTransforming_ = false;
+    justEnteredPhase2_ = false;
     phase2NextIsSlash_ = false;
     hp_ = kMaxHp_;
     isDead_ = false;
@@ -574,6 +576,7 @@ void Boss::Update(
                 deathOverlayCenterX_ = x_ + kWidth_ * 0.5f;
                 deathOverlayIsLeft_ = isLeft_;
                 phase_ = 2;
+                justEnteredPhase2_ = true;
                 hp_ = kPhase2MaxHp_;
                 // deadFrame_ はリセットせず(index 4のまま)後半コマへ引き継ぐ
                 animationFrame_ = 0;

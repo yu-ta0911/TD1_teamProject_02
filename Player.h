@@ -12,6 +12,19 @@ public:
     void UpdateTutorial(const char* keys, const char* preKeys, int windowWidth);
     void Draw();
 
+    // 第二形態移行時用：オーブストック・飛んでいる弾・引き寄せ中オーブをすべてリセット
+    void ClearBulletsAndAmmo() {
+        orbStock_ = 0;
+        isBossPhase2_ = true;
+        if (hookTarget_ == 2) {
+            hookTarget_ = 0;
+        }
+        for (int i = 0; i < kMaxBullets_; i++) {
+            bullets_[i].Deactivate();
+            bullets_[i].SetTexture(bulletSecondTextureHandle_);
+        }
+    }
+
     // ボス側から座標を参照するためのゲッター
     float GetX() const { return x_; }
     float GetY() const { return y_; }

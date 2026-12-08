@@ -105,6 +105,15 @@ public:
     bool IsDead() const { return isDead_; }
     bool IsDeadFinished() const { return isDeadFinished_; }
 
+    // 第二形態へ移行した瞬間を1度だけ検知（弾の持ち越し禁止リセット用）
+    bool ConsumePhase2Transition() {
+        if (justEnteredPhase2_) {
+            justEnteredPhase2_ = false;
+            return true;
+        }
+        return false;
+    }
+
 private:
     static bool LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH);
     void DrawDeathAnimation(float centerX, bool isLeft);
@@ -212,6 +221,7 @@ private:
     // 形態・死亡アニメーション用
     int phase_ = 1;
     bool isTransforming_ = false;
+    bool justEnteredPhase2_ = false;
     bool phase2NextIsSlash_ = false; // 突進クールタイム後に斬撃を出すフラグ
     bool isDead_ = false;
     bool isDeadFinished_ = false;
