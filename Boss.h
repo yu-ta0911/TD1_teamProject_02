@@ -188,7 +188,7 @@ private:
     const int kDeadFrameTime_ = 18;
     const int kSecondDeadFrameCount_ = 9;
     const int kSecondDeadFrameTime_ = 23; // 23f × 9コマ = 207f（約3.5秒かけて消滅）
-    const int kTransformTriggerFrame_ = 4; // 5枚目(index 4)再生後に第二形態へ移行
+    const int kTransformTriggerFrame_ = 4; // 5枚目(index 4)到達で第二形態へ移行し、残りを重ねて再生
 
     float x_ = 1500.0f;
     float y_ = 0.0f;
@@ -225,7 +225,7 @@ private:
     int secondRightDeadFrameW_ = 327;
     int secondRightDeadFrameH_ = 288;
 
-    // 第一形態の死亡演出（第二形態の裏で最後のコマまで再生する）
+    // 第一形態の死亡演出（第二形態に重ねて最後のコマまで再生する）
     bool isDeathOverlay_ = false;
     float deathOverlayCenterX_ = 0.0f;
     bool deathOverlayIsLeft_ = true;
@@ -272,6 +272,7 @@ private:
 
     // サウンド・BGMハンドル
     int stepSeHandle_ = -1;
+    int secondStepSeHandle_ = -1;
     int stepPlayHandle_ = -1;
     int damageSeHandle_ = -1;
     int damagePlayHandle_ = -1;

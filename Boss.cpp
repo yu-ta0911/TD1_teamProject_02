@@ -111,6 +111,7 @@ Boss::Boss() {
     rightSlashTextureHandle_ = 0;
     deadTextureHandle_ = 0;
     stepSeHandle_ = -1;
+    secondStepSeHandle_ = -1;
     stepPlayHandle_ = -1;
     damageSeHandle_ = -1;
     damagePlayHandle_ = -1;
@@ -252,6 +253,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
         deadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossDead.png");
 
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
+        secondStepSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
         attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
         secondAttackSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossAttack.mp3");
@@ -957,9 +959,12 @@ void Boss::Update(
             animationFrame_ = (animationFrame_ + 1) % kWalkFrameCount_;
         }
 
-        if (stepSeHandle_ != -1) {
+        // 第一形態・第二形態で足音SEを切り替え
+        int currentStepSe = (phase_ == 2 && secondStepSeHandle_ != -1) ? secondStepSeHandle_ : stepSeHandle_;
+
+        if (currentStepSe != -1) {
             if (stepPlayHandle_ == -1 || !Novice::IsPlayingAudio(stepPlayHandle_)) {
-                stepPlayHandle_ = Novice::PlayAudio(stepSeHandle_, true, 0.5f);
+                stepPlayHandle_ = Novice::PlayAudio(currentStepSe, true, 0.5f);
             }
         }
     }
@@ -970,15 +975,13 @@ void Boss::Update(
     }
 }
 
+void Boss::DrawDeathAnimation(float centerX, bool isLeft) {
+    if (deadTextureHandle_ == 0) return;
 
-
-void Boss::DrawDeathAnimation(float centerX, bool isLeft)
-{
     int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
     int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
 
-    if (isLeft)
-    {
+    if (isLeft) {
         Novice::DrawQuad(
             drawX, drawY,
             drawX + kDeadFrameWidth_, drawY,
@@ -990,8 +993,7 @@ void Boss::DrawDeathAnimation(float centerX, bool isLeft)
             0xFFFFFFFF
         );
     }
-    else
-    {
+    else {
         Novice::DrawQuad(
             drawX + kDeadFrameWidth_, drawY,
             drawX, drawY,
@@ -1003,9 +1005,7 @@ void Boss::DrawDeathAnimation(float centerX, bool isLeft)
             0xFFFFFFFF
         );
     }
-
 }
-
 
 void Boss::Draw() {
     if (!isPrewarmed_) {
@@ -1204,10 +1204,9 @@ void Boss::Draw() {
         Novice::DrawEllipse(wpX, wpY, wpR + outerOffset, wpR + outerOffset, 0.0f, 0xFF88CC88, kFillModeSolid);
         Novice::DrawEllipse(wpX, wpY, wpR, wpR, 0.0f, 0xFF3399FF, kFillModeSolid);
     }
-    
+
     // 第一形態の死亡演出は第二形態より手前に重ねる
-    if (isDeathOverlay_)
-    {
+    if (isDeathOverlay_) {
         DrawDeathAnimation(deathOverlayCenterX_, deathOverlayIsLeft_);
     }
 }
