@@ -110,6 +110,12 @@ Boss::Boss() {
     leftSlashTextureHandle_ = 0;
     rightSlashTextureHandle_ = 0;
     deadTextureHandle_ = 0;
+    secondLeftDeadTextureHandle_ = 0;
+    secondRightDeadTextureHandle_ = 0;
+    secondLeftDeadFrameW_ = kWidth_;
+    secondLeftDeadFrameH_ = kHeight_;
+    secondRightDeadFrameW_ = kWidth_;
+    secondRightDeadFrameH_ = kHeight_;
     stepSeHandle_ = -1;
     secondStepSeHandle_ = -1;
     stepPlayHandle_ = -1;
@@ -121,6 +127,8 @@ Boss::Boss() {
     secondAttackPlayHandle_ = -1;
     slashSeHandle_ = -1;
     slashPlayHandle_ = -1;
+    slashShotSeHandle_ = -1;
+    slashShotPlayHandle_ = -1;
     phase2BgmHandle_ = -1;
     phase2BgmPlayHandle_ = -1;
     gameOverBgmHandle_ = -1;
@@ -174,6 +182,14 @@ void Boss::StopAllAudio() {
     StopStepSe();
     StopPhase2Bgm();
     StopGameOverBgm();
+    if (slashPlayHandle_ != -1) {
+        Novice::StopAudio(slashPlayHandle_);
+        slashPlayHandle_ = -1;
+    }
+    if (slashShotPlayHandle_ != -1) {
+        Novice::StopAudio(slashShotPlayHandle_);
+        slashShotPlayHandle_ = -1;
+    }
 }
 
 void Boss::OnPlayerDead() {
@@ -255,13 +271,14 @@ void Boss::Initialize(float playerY, int playerHeight) {
         // 第二形態・死亡アニメーション（9コマ）
         secondLeftDeadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondDeadLeft.png");
         secondRightDeadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondDeadRight.png");
-        
+
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
         secondStepSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
         attackSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
         secondAttackSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossAttack.mp3");
         slashSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossSlashCharge.mp3");
+        slashShotSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossAttack2.mp3");
         phase2BgmHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossBattle.mp3");
         gameOverBgmHandle_ = Novice::LoadAudio("./Resources/sounds/gameOver.mp3");
 
@@ -502,7 +519,7 @@ void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeigh
         deadTimer_++;
         if (deadTimer_ >= kSecondDeadFrameTime_) {
             deadTimer_ = 0;
-            if (deadFrame_ < kDeadFrameCount_ - 1) {
+            if (deadFrame_ < kSecondDeadFrameCount_ - 1) {
                 deadFrame_++;
             }
             else {
@@ -548,7 +565,7 @@ void Boss::Update(
         deadTimer_++;
         if (deadTimer_ >= kSecondDeadFrameTime_) {
             deadTimer_ = 0;
-            if (deadFrame_ < kDeadFrameCount_ - 1) {
+            if (deadFrame_ < kSecondDeadFrameCount_ - 1) {
                 deadFrame_++;
             }
             else {
@@ -733,7 +750,7 @@ void Boss::Update(
                 attackTimer_ = 0;
                 attackFrame_++;
 
-                // 4コマ目に入った瞬間に斬撃SE再生＆斬撃波を発射
+                // 4コマ目に入った瞬間に斬撃発射SE再生＆斬撃波を発射
                 if (attackFrame_ == kSecondSlashHitFrame_) {
                     int frameW = isLeft_ ? secondLeftSlashFrameW_ : secondRightSlashFrameW_;
                     int frameH = isLeft_ ? secondLeftSlashFrameH_ : secondRightSlashFrameH_;
@@ -749,11 +766,11 @@ void Boss::Update(
                     slashVy_ = 0.0f;
                     isSlashActive_ = true;
 
-                    if (slashSeHandle_ != -1) {
-                        if (slashPlayHandle_ != -1 && Novice::IsPlayingAudio(slashPlayHandle_)) {
-                            Novice::StopAudio(slashPlayHandle_);
+                    if (slashShotSeHandle_ != -1) {
+                        if (slashShotPlayHandle_ != -1 && Novice::IsPlayingAudio(slashShotPlayHandle_)) {
+                            Novice::StopAudio(slashShotPlayHandle_);
                         }
-                        slashPlayHandle_ = Novice::PlayAudio(slashSeHandle_, false, 0.85f);
+                        slashShotPlayHandle_ = Novice::PlayAudio(slashShotSeHandle_, false, 0.85f);
                     }
                 }
 
@@ -858,11 +875,12 @@ void Boss::Update(
                 slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
                 isSlashActive_ = true;
 
-                if (slashSeHandle_ != -1) {
-                    if (slashPlayHandle_ != -1 && Novice::IsPlayingAudio(slashPlayHandle_)) {
-                        Novice::StopAudio(slashPlayHandle_);
+                // 斬撃発射音を再生
+                if (slashShotSeHandle_ != -1) {
+                    if (slashShotPlayHandle_ != -1 && Novice::IsPlayingAudio(slashShotPlayHandle_)) {
+                        Novice::StopAudio(slashShotPlayHandle_);
                     }
-                    slashPlayHandle_ = Novice::PlayAudio(slashSeHandle_, false, 0.8f);
+                    slashShotPlayHandle_ = Novice::PlayAudio(slashShotSeHandle_, false, 0.85f);
                 }
             }
 
@@ -939,10 +957,20 @@ void Boss::Update(
                 ? (x_ + kWidth_ - kAttackFrameWidth_)
                 : x_;
         }
-        else if (nextPattern == 2) {
-            attackDrawX_ = isLeft_
-                ? (x_ + kWidth_ + kSlashOffsetLeft_ - kSlashFrameWidth_)
-                : (x_ - kSlashOffsetRight_);
+        else if (nextPattern == 2 || nextPattern == 4) {
+            if (nextPattern == 2) {
+                attackDrawX_ = isLeft_
+                    ? (x_ + kWidth_ + kSlashOffsetLeft_ - kSlashFrameWidth_)
+                    : (x_ - kSlashOffsetRight_);
+            }
+
+            // チャージ音をモーション開始時（0コマ目）から再生する
+            if (slashSeHandle_ != -1) {
+                if (slashPlayHandle_ != -1 && Novice::IsPlayingAudio(slashPlayHandle_)) {
+                    Novice::StopAudio(slashPlayHandle_);
+                }
+                slashPlayHandle_ = Novice::PlayAudio(slashSeHandle_, false, 1.0f);
+            }
         }
         return;
     }
@@ -991,41 +1019,6 @@ void Boss::Update(
 }
 
 
-void Boss::DrawDeathAnimation(float centerX, bool isLeft)
-{
-    int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
-    int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
-
-    if (isLeft)
-    {
-        Novice::DrawQuad(
-            drawX, drawY,
-            drawX + kDeadFrameWidth_, drawY,
-            drawX, drawY + kDeadFrameHeight_,
-            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
-            deadFrame_ * kDeadFrameWidth_, 0,
-            kDeadFrameWidth_, kDeadFrameHeight_,
-            deadTextureHandle_,
-            0xFFFFFFFF
-        );
-    }
-    else
-    {
-        Novice::DrawQuad(
-            drawX + kDeadFrameWidth_, drawY,
-            drawX, drawY,
-            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
-            drawX, drawY + kDeadFrameHeight_,
-            deadFrame_ * kDeadFrameWidth_, 0,
-            kDeadFrameWidth_, kDeadFrameHeight_,
-            deadTextureHandle_,
-            0xFFFFFFFF
-        );
-    }
-
-}
-
-
 void Boss::Draw() {
     if (!isPrewarmed_) {
         int preloadHandles[] = {
@@ -1036,7 +1029,8 @@ void Boss::Draw() {
             leftAttackTextureHandle_, rightAttackTextureHandle_,
             leftSlashSheetHandle_, rightSlashSheetHandle_,
             leftSlashTextureHandle_, rightSlashTextureHandle_,
-            deadTextureHandle_
+            deadTextureHandle_,
+            secondLeftDeadTextureHandle_, secondRightDeadTextureHandle_
         };
         for (int h : preloadHandles) {
             if (h != 0) {

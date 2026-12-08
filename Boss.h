@@ -163,7 +163,7 @@ private:
     const int kSlashFrameWidth_ = 690;
     const int kSlashFrameHeight_ = 471;
     const int kSlashFrameCount_ = 4;
-    const int kSlashFrameTime_ = 8;
+    const int kSlashFrameTime_ = 12;
     const int kSlashReleaseFrame_ = 3;
     const float kSlashOffsetRight_ = 186.0f;
     const float kSlashOffsetLeft_ = 193.0f;
@@ -292,6 +292,8 @@ private:
     int secondAttackPlayHandle_ = -1;
     int slashSeHandle_ = -1;
     int slashPlayHandle_ = -1;
+    int slashShotSeHandle_ = -1;
+    int slashShotPlayHandle_ = -1;
     int phase2BgmHandle_ = -1;
     int phase2BgmPlayHandle_ = -1;
     int gameOverBgmHandle_ = -1;
