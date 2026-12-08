@@ -1007,6 +1007,41 @@ void Boss::DrawDeathAnimation(float centerX, bool isLeft) {
     }
 }
 
+void Boss::DrawDeathAnimation(float centerX, bool isLeft)
+{
+    int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
+    int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
+
+    if (isLeft)
+    {
+        Novice::DrawQuad(
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY + kDeadFrameHeight_,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+    else
+    {
+        Novice::DrawQuad(
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            drawX, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+
+}
+
+
 void Boss::Draw() {
     if (!isPrewarmed_) {
         int preloadHandles[] = {
