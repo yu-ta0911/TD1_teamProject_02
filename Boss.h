@@ -206,7 +206,7 @@ private:
     int hitTimer_ = 0;
 
     const int kMaxHp_ = 140;
-    const int kPhase2MaxHp_ = 180;
+    const int kPhase2MaxHp_ = 10;
     int hp_ = kMaxHp_;
 
     // 形態・死亡アニメーション用
