@@ -107,6 +107,7 @@ public:
 
 private:
     static bool LoadPngAlpha(const wchar_t* path, std::vector<unsigned char>& outAlpha, int& outW, int& outH);
+    void DrawDeathAnimation(float centerX, bool isLeft);
 
     const int kWidth_ = 327;
     const int kHeight_ = 288;
@@ -187,7 +188,7 @@ private:
     const int kDeadFrameTime_ = 18;
     const int kSecondDeadFrameCount_ = 9;
     const int kSecondDeadFrameTime_ = 23; // 23f × 9コマ = 207f（約3.5秒かけて消滅）
-    const int kTransformTriggerFrame_ = 5; // 5枚目(index 4)再生後に第二形態へ移行
+    const int kTransformTriggerFrame_ = 4; // 5枚目(index 4)再生後に第二形態へ移行
 
     float x_ = 1500.0f;
     float y_ = 0.0f;
@@ -223,6 +224,11 @@ private:
     int secondLeftDeadFrameH_ = 288;
     int secondRightDeadFrameW_ = 327;
     int secondRightDeadFrameH_ = 288;
+
+    // 第一形態の死亡演出（第二形態の裏で最後のコマまで再生する）
+    bool isDeathOverlay_ = false;
+    float deathOverlayCenterX_ = 0.0f;
+    bool deathOverlayIsLeft_ = true;
 
     // 第二形態・頭踏まれアニメーション用
     bool isStomped_ = false;
