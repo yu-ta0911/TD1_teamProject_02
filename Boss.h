@@ -180,11 +180,13 @@ private:
     const int kSecondSlashHitFrame_ = 3;         // 4コマ目（index 3）で斬撃判定＆斬撃波発生
     const int kSecondSlashAfterCooldown_ = 300;  // 終了後5秒（300f）空けて突進へ
 
-    // 死亡・形態移行アニメーション（BossDead.png: 6210x471 = 9コマ、1コマ690x471）
+    // 死亡・形態移行アニメーション（BossDead.png: 9コマ / BossSecondDeadLeft/Right.png: 9コマ）
     const int kDeadFrameWidth_ = 690;
     const int kDeadFrameHeight_ = 471;
     const int kDeadFrameCount_ = 9;
     const int kDeadFrameTime_ = 18;
+    const int kSecondDeadFrameCount_ = 9;
+    const int kSecondDeadFrameTime_ = 23; // 23f × 9コマ = 207f（約3.5秒かけて消滅）
     const int kTransformTriggerFrame_ = 5; // 5枚目(index 4)再生後に第二形態へ移行
 
     float x_ = 1500.0f;
@@ -215,6 +217,12 @@ private:
     int deadFrame_ = 0;
     int deadTimer_ = 0;
     int deadTextureHandle_ = 0;
+    int secondLeftDeadTextureHandle_ = 0;
+    int secondRightDeadTextureHandle_ = 0;
+    int secondLeftDeadFrameW_ = 327;
+    int secondLeftDeadFrameH_ = 288;
+    int secondRightDeadFrameW_ = 327;
+    int secondRightDeadFrameH_ = 288;
 
     // 第二形態・頭踏まれアニメーション用
     bool isStomped_ = false;
