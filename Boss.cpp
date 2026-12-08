@@ -135,7 +135,7 @@ Boss::Boss() {
     gameOverBgmPlayHandle_ = -1;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
-    orbTakenInWeakPoint_ = false;
+    orbTakenCountInWeakPoint_ = 0;
     meleeCooldown_ = 0;
     slashCount_ = 0;
     slashBurstCooldown_ = 0;
@@ -367,7 +367,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
     isSlashActive_ = false;
     isPrewarmed_ = false;
     weakPointTimer_ = 0;
-    orbTakenInWeakPoint_ = false;
+    orbTakenCountInWeakPoint_ = 0;
 }
 
 float Boss::GetAttackHitLeft() const {
@@ -706,9 +706,9 @@ void Boss::Update(
             attackTimer_ = 0;
             lungeVx_ = 0.0f;
 
-            // 1コマ目のよろけ時間 + 2コマ目の弱点表示時間（この弱点露出で回収できるオーブは1個まで）
+            // 1コマ目のよろけ時間 + 2コマ目の弱点表示時間（この弱点露出で回収できるオーブは2個まで）
             weakPointTimer_ = kStompFrameTime_ + kStompWeakPointDuration_;
-            orbTakenInWeakPoint_ = false;
+            orbTakenCountInWeakPoint_ = 0;
 
             if (damageSeHandle_ != -1) {
                 if (damagePlayHandle_ != -1 && Novice::IsPlayingAudio(damagePlayHandle_)) {
@@ -760,10 +760,12 @@ void Boss::Update(
                     slashX_ = drawX + (isLeft_ ? frameW * 0.15f : frameW * 0.85f);
                     slashY_ = drawY + frameH * 0.50f;
 
-                    // 真横（左向きなら 180度 = kPi_、右向きなら 0度）に発射
-                    slashAngle_ = isLeft_ ? kPi_ : 0.0f;
-                    slashVx_ = (isLeft_ ? -1.0f : 1.0f) * kSlashSpeed_;
-                    slashVy_ = 0.0f;
+                    // 第一形態と同じように、発射瞬間のプレイヤー中心に向かって角度と速度を計算
+                    float toPlayerX = (playerX + playerWidth * 0.5f) - slashX_;
+                    float toPlayerY = (playerY + playerHeight * 0.5f) - slashY_;
+                    slashAngle_ = std::atan2(toPlayerY, toPlayerX);
+                    slashVx_ = std::cos(slashAngle_) * kSlashSpeed_;
+                    slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
                     isSlashActive_ = true;
 
                     if (slashShotSeHandle_ != -1) {
@@ -1018,6 +1020,37 @@ void Boss::Update(
     }
 }
 
+void Boss::DrawDeathAnimation(float centerX, bool isLeft) {
+    if (deadTextureHandle_ == 0) return;
+
+    int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
+    int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
+
+    if (isLeft) {
+        Novice::DrawQuad(
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY + kDeadFrameHeight_,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+    else {
+        Novice::DrawQuad(
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            drawX, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+}
 
 void Boss::Draw() {
     if (!isPrewarmed_) {

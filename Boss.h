@@ -34,16 +34,16 @@ public:
 
     // 弱点（ピンク円）の判定・座標取得
     // ※頭踏み中は2コマ目（stompFrame_ >= 1：踏ん張り姿勢）になってから弱点を出す
-    // ※第二形態では1回の弱点露出につきオーブ回収は1個まで
+    // ※第二形態では1回の弱点露出につきオーブ回収は2個まで
     bool IsWeakPointActive() const {
         if (weakPointTimer_ <= 0 || isDead_ || isTransforming_) return false;
         if (isStomped_ && stompFrame_ < 1) return false;
-        if (phase_ == 2 && orbTakenInWeakPoint_) return false;
+        if (phase_ == 2 && orbTakenCountInWeakPoint_ >= 2) return false;
         return true;
     }
     void OnOrbCollected() {
         if (phase_ == 2) {
-            orbTakenInWeakPoint_ = true;
+            orbTakenCountInWeakPoint_++;
         }
     }
     float GetWeakPointX() const;
@@ -132,8 +132,8 @@ private:
     const int kAttackFrameHeight_ = 471;
     const int kAttackFrameCount_ = 9;
     const int kAttackFrameTime_ = 12;
-    const int kAttackHitStartFrame_ = 3;
-    const int kAttackHitEndFrame_ = 5;
+    const int kAttackHitStartFrame_ = 5;
+    const int kAttackHitEndFrame_ = 6;
     const int kAttackCooldown_ = 120;      // 近接攻撃後の硬直クールタイム（2秒）
     const int kSlashInterval_ = 60;        // 1発目と2発目の間の連射間隔（1秒 = 60fps × 1）
     const int kMaxSlashBurst_ = 2;         // スラッシュ連続発射回数（2回）
@@ -163,15 +163,15 @@ private:
     const int kSlashFrameWidth_ = 690;
     const int kSlashFrameHeight_ = 471;
     const int kSlashFrameCount_ = 4;
-    const int kSlashFrameTime_ = 12;
+    const int kSlashFrameTime_ = 8;
     const int kSlashReleaseFrame_ = 3;
     const float kSlashOffsetRight_ = 186.0f;
     const float kSlashOffsetLeft_ = 193.0f;
-    const float kSlashSpawnX_ = 597.0f;
-    const float kSlashSpawnY_ = 213.0f;
+    const float kSlashSpawnX_ = 397.0f;
+    const float kSlashSpawnY_ = 250.0f;
     const int kSlashSize_ = 192;
     const float kSlashSpeed_ = 10.0f;
-    const float kSlashHitRadius_ = 60.0f;
+    const float kSlashHitRadius_ = 90.0f;
     const float kSlashBaseAngle_ = 0.65f;
     const float kPi_ = 3.14159265f;
 
@@ -312,7 +312,7 @@ private:
 
     // 弱点タイマー
     int weakPointTimer_ = 0;
-    bool orbTakenInWeakPoint_ = false;
+    int orbTakenCountInWeakPoint_ = 0;
 
     int attackPattern_ = 0;
     bool isSlashActive_ = false;
