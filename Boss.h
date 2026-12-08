@@ -136,7 +136,7 @@ private:
     const int kWeakPointDuration_ = 60;          // 第一形態の弱点表示時間（1秒）
     const int kStompWeakPointDuration_ = 150;    // 第二形態・2コマ目での弱点表示時間（150F = 2.5秒）
     const float kWeakPointRadius_ = 22.0f;       // 第一形態の弱点半径
-    const float kSmallWeakPointRadius_ = 15.0f;   // 第二形態の小さい弱点半径
+    const float kSmallWeakPointRadius_ = 15.0f;  // 第二形態の小さい弱点半径
 
     // 第二形態・頭踏みアニメーション（BossLeftStanp   _2.png / BossRightStanp   _2.png: 2コマ）
     const int kStompFrameCount_ = 2;
@@ -173,13 +173,13 @@ private:
     const int kSecondAttackHitFrame_ = 3;        // 4コマ目（index 3）に突進＆当たり判定発生
     const float kSecondAttackRange_ = 1600.0f;   // 突進を開始する距離
     const float kSecondAttackMaxSpeed_ = 22.0f;  // 1フレームあたりの最大突進速度上限
-    const int kSecondAttackCooldown_ = 120;      // ← 180(3秒) → 120(2秒) に短縮
+    const int kSecondAttackCooldown_ = 120;      // 突進後のクールタイム（2秒）
 
     // 第二形態・斬撃攻撃（BossSecondSlashLeft/Right.png: 4コマ、約1秒）
     const int kSecondSlashFrameCount_ = 4;
     const int kSecondSlashFrameTime_ = 15;       // 15f × 4コマ = 60f（約1秒）
     const int kSecondSlashHitFrame_ = 3;         // 4コマ目（index 3）で斬撃判定＆斬撃波発生
-    const int kSecondSlashAfterCooldown_ = 150;  // ← 300(5秒) → 150(2.5秒) に短縮
+    const int kSecondSlashAfterCooldown_ = 150;  // 斬撃後のクールタイム（2.5秒）
 
     // 死亡・形態移行アニメーション（BossDead.png: 9コマ / BossSecondDeadLeft/Right.png: 9コマ）
     const int kDeadFrameWidth_ = 690;

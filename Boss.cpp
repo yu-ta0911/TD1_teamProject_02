@@ -132,6 +132,9 @@ Boss::Boss() {
     slashBurstCooldown_ = 0;
     phase_ = 1;
     isTransforming_ = false;
+    isDeathOverlay_ = false;
+    deathOverlayCenterX_ = 0.0f;
+    deathOverlayIsLeft_ = true;
     phase2NextIsSlash_ = false;
     isStomped_ = false;
     stompFrame_ = 0;
@@ -298,6 +301,8 @@ void Boss::Initialize(float playerY, int playerHeight) {
     deadFrame_ = 0;
     deadTimer_ = 0;
     isDeathOverlay_ = false;
+    deathOverlayCenterX_ = 0.0f;
+    deathOverlayIsLeft_ = true;
 
     isStomped_ = false;
     stompFrame_ = 0;
@@ -510,6 +515,13 @@ void Boss::Update(
     const std::vector<unsigned char>& playerAlpha, int playerSheetW, int playerSheetH,
     int playerSrcX, int playerSrcY, bool playerFlipX
 ) {
+    (void)playerAlpha;
+    (void)playerSheetW;
+    (void)playerSheetH;
+    (void)playerSrcX;
+    (void)playerSrcY;
+    (void)playerFlipX;
+
     float playerBottom = playerY + playerHeight;
     float prevBottom = hasPrevPlayerBottom_ ? prevPlayerBottom_ : playerBottom;
     prevPlayerBottom_ = playerBottom;
@@ -530,7 +542,7 @@ void Boss::Update(
         return;
     }
 
-    // 死亡アニメーション5枚目の直後に第二形態へ移行
+    // 死亡アニメーション5枚目(index 4)到達で第二形態へ移行
     if (isTransforming_) {
         StopStepSe();
         if (hitTimer_ > 0) {
@@ -549,6 +561,7 @@ void Boss::Update(
                 deathOverlayIsLeft_ = isLeft_;
                 phase_ = 2;
                 hp_ = kPhase2MaxHp_;
+                // deadFrame_ はリセットせず(index 4のまま)後半コマへ引き継ぐ
                 animationFrame_ = 0;
                 animationTimer_ = 0;
 
@@ -569,18 +582,15 @@ void Boss::Update(
         return;
     }
 
-    if (isDeathOverlay_)
-    {
+    // 第一形態の死亡演出の残りコマ（index 4〜8）を再生
+    if (isDeathOverlay_) {
         deadTimer_++;
-        if (deadTimer_>=kDeadFrameTime_)
-        {
+        if (deadTimer_ >= kDeadFrameTime_) {
             deadTimer_ = 0;
-            if (deadFrame_ < kDeadFrameCount_ - 1)
-            {
+            if (deadFrame_ < kDeadFrameCount_ - 1) {
                 deadFrame_++;
             }
-            else
-            {
+            else {
                 isDeathOverlay_ = false;
                 deadFrame_ = 0;
             }
@@ -734,7 +744,7 @@ void Boss::Update(
                     isAttacking_ = false;
                     attackFrame_ = 0;
                     phase2NextIsSlash_ = false;
-                    attackCooldown_ = kSecondSlashAfterCooldown_; // 5秒（300f）空けてから次の突進へ
+                    attackCooldown_ = kSecondSlashAfterCooldown_;
                 }
             }
             return;
@@ -879,7 +889,7 @@ void Boss::Update(
             nextPattern = 4;
         }
         else if (isPlayerOnGround && std::abs(diffX) <= kSecondAttackRange_) {
-            // 5秒のクールタイム後、プレイヤーが地面についている時に突進攻撃を開始
+            // クールタイム後、プレイヤーが地面についている時に突進攻撃を開始
             nextPattern = 3;
         }
     }
@@ -905,39 +915,39 @@ void Boss::Update(
         isAttacking_ = true;
         attackFrame_ = 0;
         attackTimer_ = 0;
-        animationFrame_ = 0;
-        animationTimer_ = 0;
 
-        if (attackPattern_ == 1) {
-            attackDrawX_ = isLeft_ ? x_ - (kAttackFrameWidth_ - kWidth_) : x_;
+        if (nextPattern == 1) {
             meleeCooldown_ = kMeleeCooldown_;
+            attackDrawX_ = isLeft_
+                ? (x_ + kWidth_ - kAttackFrameWidth_)
+                : x_;
         }
-        else if (attackPattern_ == 2) {
-            attackDrawX_ = x_ - (isLeft_ ? kSlashOffsetLeft_ : kSlashOffsetRight_);
+        else if (nextPattern == 2) {
+            attackDrawX_ = isLeft_
+                ? (x_ + kWidth_ + kSlashOffsetLeft_ - kSlashFrameWidth_)
+                : (x_ - kSlashOffsetRight_);
         }
         return;
     }
 
+    // 通常歩行移動・向き更新
     bool isMoving = false;
-    float currentSpeed = (phase_ == 2) ? kPhase2Speed_ : kSpeed_;
+    float moveSpeed = (phase_ == 2) ? kPhase2Speed_ : kSpeed_;
+
+    if (diffX < -5.0f) {
+        isLeft_ = true;
+    }
+    else if (diffX > 5.0f) {
+        isLeft_ = false;
+    }
 
     if (std::abs(diffX) > kStopDistance_) {
-        float prevX = x_;
-        if (diffX < -5.0f) {
-            x_ -= currentSpeed;
-            isLeft_ = true;
-        }
-        else if (diffX > 5.0f) {
-            x_ += currentSpeed;
-            isLeft_ = false;
-        }
-
-        if (CheckBodyPixelOverlap(playerAlpha, playerSheetW, playerSheetH, playerSrcX, playerSrcY, playerWidth, playerHeight, playerX, playerY, playerFlipX)) {
-            x_ = prevX;
-        }
-        else if (std::abs(diffX) > 5.0f) {
-            isMoving = true;
-        }
+        x_ += (diffX < 0.0f) ? -moveSpeed : moveSpeed;
+        float minX = static_cast<float>(kTileSize);
+        float maxX = static_cast<float>((kMapWidth - 1) * kTileSize - kWidth_);
+        if (x_ < minX) x_ = minX;
+        if (x_ > maxX) x_ = maxX;
+        isMoving = true;
     }
 
     if (isMoving) {
@@ -945,17 +955,50 @@ void Boss::Update(
         if (animationTimer_ >= kAnimationSpeed_) {
             animationTimer_ = 0;
             animationFrame_ = (animationFrame_ + 1) % kWalkFrameCount_;
+        }
 
-            if (stepSeHandle_ != -1) {
-                StopStepSe();
-                stepPlayHandle_ = Novice::PlayAudio(stepSeHandle_, false, 0.8f);
+        if (stepSeHandle_ != -1) {
+            if (stepPlayHandle_ == -1 || !Novice::IsPlayingAudio(stepPlayHandle_)) {
+                stepPlayHandle_ = Novice::PlayAudio(stepSeHandle_, true, 0.5f);
             }
         }
     }
     else {
+        StopStepSe();
         animationFrame_ = 0;
         animationTimer_ = 0;
-        StopStepSe();
+    }
+}
+
+void Boss::DrawDeathAnimation(float centerX, bool isLeft) {
+    if (deadTextureHandle_ == 0) return;
+
+    int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
+    int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
+
+    if (isLeft) {
+        Novice::DrawQuad(
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY + kDeadFrameHeight_,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+    else {
+        Novice::DrawQuad(
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            drawX, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
     }
 }
 
@@ -1023,7 +1066,6 @@ void Boss::Draw() {
         if (isDead_) {
             return;
         }
-
         DrawDeathAnimation(x_ + kWidth_ * 0.5f, isLeft_);
         return;
     }
