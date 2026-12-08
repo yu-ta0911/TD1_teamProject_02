@@ -3,7 +3,7 @@
 #include "Player.h"
 #include "Boss.h"
 
-const char kWindowTitle[] = "TD1_teamProject_02 with Novice 20250623";
+const char kWindowTitle[] = "1266_ワイヤーハント";
 const int kWindowWidth = 1920;
 const int kWindowHeight = 1080;
 
