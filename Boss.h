@@ -133,14 +133,14 @@ private:
 
     // 弱点（ピンク円）設定
     const int kWeakPointDuration_ = 60;          // 第一形態の弱点表示時間（1秒）
-    const int kStompWeakPointDuration_ = 80;     // 第二形態・2コマ目での弱点表示時間（合計90F = 1.5秒スタン）
+    const int kStompWeakPointDuration_ = 150;    // 第二形態・2コマ目での弱点表示時間（150F = 2.5秒）
     const float kWeakPointRadius_ = 22.0f;       // 第一形態の弱点半径
-    const float kSmallWeakPointRadius_ = 9.0f;   // 第二形態の小さい弱点半径
+    const float kSmallWeakPointRadius_ = 15.0f;   // 第二形態の小さい弱点半径
 
     // 第二形態・頭踏みアニメーション（BossLeftStanp   _2.png / BossRightStanp   _2.png: 2コマ）
     const int kStompFrameCount_ = 2;
-    const int kStompFrameTime_ = 10;   // 1コマ目（××よろけ）のフレーム数（半減）
-    const int kStompHoldTime_ = 80;    // 2コマ目（踏ん張り・弱点露出）のフレーム数（合計90F = 1.5秒）
+    const int kStompFrameTime_ = 10;   // 1コマ目（××よろけ）のフレーム数
+    const int kStompHoldTime_ = 150;   // 2コマ目（踏ん張り・弱点露出）のフレーム数（150F = 2.5秒）
     const int kStompCooldown_ = 45;    // 連続踏み防止クールタイム
 
     // 第一形態・近接攻撃のダメージ矩形（右向き基準・斬撃が振るわれる範囲）
@@ -172,13 +172,13 @@ private:
     const int kSecondAttackHitFrame_ = 3;        // 4コマ目（index 3）に突進＆当たり判定発生
     const float kSecondAttackRange_ = 1600.0f;   // 突進を開始する距離
     const float kSecondAttackMaxSpeed_ = 22.0f;  // 1フレームあたりの最大突進速度上限
-    const int kSecondAttackCooldown_ = 180;      // 攻撃後のクールタイム（3秒 = 60fps × 3）
+    const int kSecondAttackCooldown_ = 120;      // ← 180(3秒) → 120(2秒) に短縮
 
     // 第二形態・斬撃攻撃（BossSecondSlashLeft/Right.png: 4コマ、約1秒）
     const int kSecondSlashFrameCount_ = 4;
     const int kSecondSlashFrameTime_ = 15;       // 15f × 4コマ = 60f（約1秒）
     const int kSecondSlashHitFrame_ = 3;         // 4コマ目（index 3）で斬撃判定＆斬撃波発生
-    const int kSecondSlashAfterCooldown_ = 300;  // 終了後5秒（300f）空けて突進へ
+    const int kSecondSlashAfterCooldown_ = 150;  // ← 300(5秒) → 150(2.5秒) に短縮
 
     // 死亡・形態移行アニメーション（BossDead.png: 9コマ / BossSecondDeadLeft/Right.png: 9コマ）
     const int kDeadFrameWidth_ = 690;
@@ -205,7 +205,7 @@ private:
     int hitTimer_ = 0;
 
     const int kMaxHp_ = 140;
-    const int kPhase2MaxHp_ = 180;
+    const int kPhase2MaxHp_ = 160;
     int hp_ = kMaxHp_;
 
     // 形態・死亡アニメーション用

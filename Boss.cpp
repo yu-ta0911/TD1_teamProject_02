@@ -616,9 +616,9 @@ void Boss::Update(
     bool isLunging = isAttacking_ && (attackPattern_ == 3) && (attackFrame_ == kSecondAttackHitFrame_);
     if (phase_ == 2 && isLunging && !playerHooked && stompCooldown_ <= 0) {
         float headTop = y_;
-        float headBottom = y_ + kHeight_ * 0.42f;
-        float headLeft = x_ + kWidth_ * 0.20f;
-        float headRight = x_ + kWidth_ * 0.80f;
+        float headBottom = y_ + kHeight_ * 0.52f;
+        float headLeft = x_ + kWidth_ * 0.15f;
+        float headRight = x_ + kWidth_ * 0.90f;
 
         float pLeft = playerX;
         float pRight = playerX + playerWidth;
@@ -695,11 +695,10 @@ void Boss::Update(
                     slashX_ = drawX + (isLeft_ ? frameW * 0.15f : frameW * 0.85f);
                     slashY_ = drawY + frameH * 0.50f;
 
-                    float toPlayerX = (playerX + playerWidth * 0.5f) - slashX_;
-                    float toPlayerY = (playerY + playerHeight * 0.5f) - slashY_;
-                    slashAngle_ = std::atan2(toPlayerY, toPlayerX);
-                    slashVx_ = std::cos(slashAngle_) * kSlashSpeed_;
-                    slashVy_ = std::sin(slashAngle_) * kSlashSpeed_;
+                    // 真横（左向きなら 180度 = kPi_、右向きなら 0度）に発射
+                    slashAngle_ = isLeft_ ? kPi_ : 0.0f;
+                    slashVx_ = (isLeft_ ? -1.0f : 1.0f) * kSlashSpeed_;
+                    slashVy_ = 0.0f;
                     isSlashActive_ = true;
 
                     if (slashSeHandle_ != -1) {
