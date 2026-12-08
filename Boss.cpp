@@ -297,6 +297,7 @@ void Boss::Initialize(float playerY, int playerHeight) {
     isDeadFinished_ = false;
     deadFrame_ = 0;
     deadTimer_ = 0;
+    isDeathOverlay_ = false;
 
     isStomped_ = false;
     stompFrame_ = 0;
@@ -543,9 +544,11 @@ void Boss::Update(
 
             if (deadFrame_ >= kTransformTriggerFrame_) {
                 isTransforming_ = false;
+                isDeathOverlay_ = true;
+                deathOverlayCenterX_ = x_ + kWidth_ * 0.5f;
+                deathOverlayIsLeft_ = isLeft_;
                 phase_ = 2;
                 hp_ = kPhase2MaxHp_;
-                deadFrame_ = 0;
                 animationFrame_ = 0;
                 animationTimer_ = 0;
 
@@ -564,6 +567,24 @@ void Boss::Update(
             }
         }
         return;
+    }
+
+    if (isDeathOverlay_)
+    {
+        deadTimer_++;
+        if (deadTimer_>=kDeadFrameTime_)
+        {
+            deadTimer_ = 0;
+            if (deadFrame_ < kDeadFrameCount_ - 1)
+            {
+                deadFrame_++;
+            }
+            else
+            {
+                isDeathOverlay_ = false;
+                deadFrame_ = 0;
+            }
+        }
     }
 
     if (hitTimer_ > 0) {
@@ -939,6 +960,41 @@ void Boss::Update(
     }
 }
 
+void Boss::DrawDeathAnimation(float centerX, bool isLeft)
+{
+    int drawX = static_cast<int>(centerX - kDeadFrameWidth_ * 0.5f);
+    int drawY = static_cast<int>(y_) + kHeight_ - kDeadFrameHeight_;
+
+    if (isLeft)
+    {
+        Novice::DrawQuad(
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY + kDeadFrameHeight_,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+    else
+    {
+        Novice::DrawQuad(
+            drawX + kDeadFrameWidth_, drawY,
+            drawX, drawY,
+            drawX + kDeadFrameWidth_, drawY + kDeadFrameHeight_,
+            drawX, drawY + kDeadFrameHeight_,
+            deadFrame_ * kDeadFrameWidth_, 0,
+            kDeadFrameWidth_, kDeadFrameHeight_,
+            deadTextureHandle_,
+            0xFFFFFFFF
+        );
+    }
+
+}
+
+
 void Boss::Draw() {
     if (!isPrewarmed_) {
         int preloadHandles[] = {
@@ -969,35 +1025,7 @@ void Boss::Draw() {
             return;
         }
 
-        int drawW = kDeadFrameWidth_;
-        int drawH = kDeadFrameHeight_;
-        int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - drawW * 0.5f);
-        int drawY = static_cast<int>(y_) + kHeight_ - drawH;
-
-        if (isLeft_) {
-            Novice::DrawQuad(
-                drawX, drawY,
-                drawX + drawW, drawY,
-                drawX, drawY + drawH,
-                drawX + drawW, drawY + drawH,
-                deadFrame_ * kDeadFrameWidth_, 0,
-                kDeadFrameWidth_, kDeadFrameHeight_,
-                deadTextureHandle_,
-                0xFFFFFFFF
-            );
-        }
-        else {
-            Novice::DrawQuad(
-                drawX + drawW, drawY,
-                drawX, drawY,
-                drawX + drawW, drawY + drawH,
-                drawX, drawY + drawH,
-                deadFrame_ * kDeadFrameWidth_, 0,
-                kDeadFrameWidth_, kDeadFrameHeight_,
-                deadTextureHandle_,
-                0xFFFFFFFF
-            );
-        }
+        DrawDeathAnimation(x_ + kWidth_ * 0.5f, isLeft_);
         return;
     }
 
@@ -1164,6 +1192,12 @@ void Boss::Draw() {
         int outerOffset = (phase_ == 2) ? 2 : 4;
         Novice::DrawEllipse(wpX, wpY, wpR + outerOffset, wpR + outerOffset, 0.0f, 0xFF88CC88, kFillModeSolid);
         Novice::DrawEllipse(wpX, wpY, wpR, wpR, 0.0f, 0xFF3399FF, kFillModeSolid);
+    }
+    
+    // 第一形態の死亡演出は第二形態より手前に重ねる
+    if (isDeathOverlay_)
+    {
+        DrawDeathAnimation(deathOverlayCenterX_, deathOverlayIsLeft_);
     }
 }
 
