@@ -251,7 +251,10 @@ void Boss::Initialize(float playerY, int playerHeight) {
         leftSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/slashLeft.png");
         rightSlashTextureHandle_ = Novice::LoadTexture("./Resources/images/slashRight.png");
         deadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossDead.png");
-
+        // 第二形態・死亡アニメーション（9コマ）
+        secondLeftDeadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondDeadLeft.png");
+        secondRightDeadTextureHandle_ = Novice::LoadTexture("./Resources/images/BossSecondDeadRight.png");
+        
         stepSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossFootMark.mp3");
         secondStepSeHandle_ = Novice::LoadAudio("./Resources/sounds/LastBossFootMark.mp3");
         damageSeHandle_ = Novice::LoadAudio("./Resources/sounds/BossDamage.mp3");
@@ -285,6 +288,15 @@ void Boss::Initialize(float playerY, int playerHeight) {
         if (GetPngDimensions("./Resources/images/BossSecondSlashLeft.png", texW, texH)) {
             secondRightSlashFrameW_ = texW / kSecondSlashFrameCount_;
             secondRightSlashFrameH_ = texH;
+        }
+        // 第二形態・死亡アニメーションの1コマの大きさ（画像の横幅 ÷ 9コマ）
+        if (GetPngDimensions("./Resources/images/BossSecondDeadLeft.png", texW, texH)) {
+            secondLeftDeadFrameW_ = texW / kSecondDeadFrameCount_;
+            secondLeftDeadFrameH_ = texH;
+        }
+        if (GetPngDimensions("./Resources/images/BossSecondDeadRight.png", texW, texH)) {
+            secondRightDeadFrameW_ = texW / kSecondDeadFrameCount_;
+            secondRightDeadFrameH_ = texH;
         }
 
         BuildFallbackSilhouette(leftMoveAlpha_, leftMoveSheetW_, leftMoveSheetH_, kWidth_, kHeight_, kWalkFrameCount_);
@@ -486,7 +498,7 @@ void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeigh
     if (isDead_) {
         StopStepSe();
         deadTimer_++;
-        if (deadTimer_ >= kDeadFrameTime_) {
+        if (deadTimer_ >= kSecondDeadFrameTime_) {
             deadTimer_ = 0;
             if (deadFrame_ < kDeadFrameCount_ - 1) {
                 deadFrame_++;
@@ -532,7 +544,7 @@ void Boss::Update(
     if (isDead_) {
         StopStepSe();
         deadTimer_++;
-        if (deadTimer_ >= kDeadFrameTime_) {
+        if (deadTimer_ >= kSecondDeadFrameTime_) {
             deadTimer_ = 0;
             if (deadFrame_ < kDeadFrameCount_ - 1) {
                 deadFrame_++;
@@ -1069,6 +1081,23 @@ void Boss::Draw() {
     // 死亡アニメーション・形態移行アニメーション
     if (isDead_ || isTransforming_) {
         if (isDead_) {
+            // 第二形態の死亡アニメーション（他の第二形態の描画と同じ位置合わせ）
+            int handle = isLeft_ ? secondLeftDeadTextureHandle_ : secondRightDeadTextureHandle_;
+            int frameW = isLeft_ ? secondLeftDeadFrameW_ : secondRightDeadFrameW_;
+            int frameH = isLeft_ ? secondLeftDeadFrameH_ : secondRightDeadFrameH_;
+            int drawX = static_cast<int>(x_ + kWidth_ * 0.5f - frameW * 0.5f);
+            int drawY = static_cast<int>(y_ + kHeight_ - frameH);
+
+            Novice::DrawQuad(
+                drawX, drawY,
+                drawX + frameW, drawY,
+                drawX, drawY + frameH,
+                drawX + frameW, drawY + frameH,
+                deadFrame_ * frameW, 0,
+                frameW, frameH,
+                handle,
+                0xFFFFFFFF
+            );
             return;
         }
         DrawDeathAnimation(x_ + kWidth_ * 0.5f, isLeft_);
@@ -1275,10 +1304,12 @@ void Boss::OnHitBullet() {
                 deadTimer_ = 0;
             }
             else {
-                // 第二形態：BGMを止めて即座に撃破完了
+                // 第二形態：BGMを止めて、死亡アニメーションを再生する
                 StopPhase2Bgm();
                 isDead_ = true;
-                isDeadFinished_ = true;
+                deadFrame_ = 0;            // 1コマ目から始める
+                deadTimer_ = 0;
+                isDeathOverlay_ = false;   // 第一形態の演出が裏に残っていたら消す（deadFrame_ を共用しているため）
             }
         }
     }
