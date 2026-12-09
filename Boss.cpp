@@ -937,12 +937,11 @@ void Boss::Update(
 
     int nextPattern = 0;
     if (phase_ == 2) {
-        if (phase2NextIsSlash_) {
-            // 突進クールタイム完了後、斬撃アニメーション（約1秒）を発動
+        if (phase2NextIsSlash_ || !isPlayerOnGround) {
+            // 斬撃の順番、またはプレイヤーが空中にいる場合は斬撃を撃つ
             nextPattern = 4;
         }
-        else if (isPlayerOnGround && std::abs(diffX) <= kSecondAttackRange_) {
-            // クールタイム後、プレイヤーが地面についている時に突進攻撃を開始
+        else if (std::abs(diffX) <= kSecondAttackRange_) {
             nextPattern = 3;
         }
     }

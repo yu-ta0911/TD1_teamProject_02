@@ -132,8 +132,8 @@ private:
     const int kAttackFrameHeight_ = 471;
     const int kAttackFrameCount_ = 9;
     const int kAttackFrameTime_ = 12;
-    const int kAttackHitStartFrame_ = 5;
-    const int kAttackHitEndFrame_ = 6;
+    const int kAttackHitStartFrame_ = 4;
+    const int kAttackHitEndFrame_ = 5;
     const int kAttackCooldown_ = 120;      // 近接攻撃後の硬直クールタイム（2秒）
     const int kSlashInterval_ = 60;        // 1発目と2発目の間の連射間隔（1秒 = 60fps × 1）
     const int kMaxSlashBurst_ = 2;         // スラッシュ連続発射回数（2回）
@@ -182,13 +182,13 @@ private:
     const int kSecondAttackHitFrame_ = 3;        // 4コマ目（index 3）に突進＆当たり判定発生
     const float kSecondAttackRange_ = 1600.0f;   // 突進を開始する距離
     const float kSecondAttackMaxSpeed_ = 22.0f;  // 1フレームあたりの最大突進速度上限
-    const int kSecondAttackCooldown_ = 70;      // 突進後のクールタイム（2秒）
+    const int kSecondAttackCooldown_ = 60;      // 突進後のクールタイム（2秒）
 
     // 第二形態・斬撃攻撃（BossSecondSlashLeft/Right.png: 4コマ、約1秒）
     const int kSecondSlashFrameCount_ = 4;
     const int kSecondSlashFrameTime_ = 15;       // 15f × 4コマ = 60f（約1秒）
     const int kSecondSlashHitFrame_ = 3;         // 4コマ目（index 3）で斬撃判定＆斬撃波発生
-    const int kSecondSlashAfterCooldown_ = 110;  // 斬撃後のクールタイム（2.5秒）
+    const int kSecondSlashAfterCooldown_ = 140;  // 斬撃後のクールタイム（2.5秒）
 
     // 死亡・形態移行アニメーション（BossDead.png: 9コマ / BossSecondDeadLeft/Right.png: 9コマ）
     const int kDeadFrameWidth_ = 690;
