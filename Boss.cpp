@@ -516,6 +516,22 @@ bool Boss::CheckBodyPixelOverlap(
 void Boss::Update(float playerX, int playerWidth, float playerY, int playerHeight, bool playerHooked) {
     if (isDead_) {
         StopStepSe();
+
+        // 第二形態の死亡演出中も、通常の移動・攻撃と同じようにプレイヤーの位置に合わせて向きを変える
+        // （向きが変わると、Draw 側で左向き／右向きのシートが自動で切り替わる）
+        // ボスとプレイヤーの中心X座標の差（正ならプレイヤーが右側、負なら左側にいる）
+        float bossCenterX = x_ + kWidth_ * 0.5f;
+        float playerCenterX = playerX + playerWidth * 0.5f;
+        float diffX = playerCenterX - bossCenterX;
+
+        // 通常移動時と同じ判定（±5px 以内は真上・真下とみなして向きを変えない）
+        if (diffX < -5.0f) {
+            isLeft_ = true;    // プレイヤーが左側 → 左向きのシートを使う
+        }
+        else if (diffX > 5.0f) {
+            isLeft_ = false;   // プレイヤーが右側 → 右向きのシートを使う
+        }
+
         deadTimer_++;
         if (deadTimer_ >= kSecondDeadFrameTime_) {
             deadTimer_ = 0;
